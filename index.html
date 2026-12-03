@@ -811,6 +811,1216 @@ if (window.emailjs) {
 const GEMINI_COMPANION_CONFIG = {
  endpoint: '/api/companion',
  apiKey: '',
+ model: 'gemini-flash-latest'
+};
+
+const openingMessages = {
+ ar: [
+  "مساحة آمنة ترجعين فيها لنفسك… على مهل.",
+  "أحيانًا ما نحتاج حلّ سريع، نحتاج بس مكان نهدأ فيه، نفهم وش نحس فيه، ونعطي أنفسنا شوية لطف.",
+  "مو لازم ترتبين كل شيء قبل ما تدخلين، يكفي إنك هنا وعلى راحتك.",
+  "خطوة هادئة في وقت هادئ، وكل شعور له مساحة يسمع فيها."
+ ],
+ en: [
+  "A gentle space to return to yourself… slowly.",
+  "Sometimes we don't need an immediate solution. We need a space to slow down, understand what we feel, and offer ourselves a little kindness.",
+  "You don't have to sort everything out before arriving. Being here at your own pace is enough.",
+  "A quiet step in a quiet moment, where every feeling has room to be heard."
+ ]
+};
+let activeOpeningIndex = Math.floor(Math.random() * openingMessages.ar.length);
+
+function getActiveOpeningMessage(){
+ const list = isEn() ? openingMessages.en : openingMessages.ar;
+ return list[activeOpeningIndex % list.length];
+}
+
+function refreshOpeningMessage(){
+ activeOpeningIndex = (activeOpeningIndex + 1) % openingMessages.ar.length;
+ const msg = getActiveOpeningMessage();
+ if($("introOpeningText")) $("introOpeningText").textContent = msg;
+ if($("homeOpeningText")) $("homeOpeningText").textContent = msg;
+}
+
+async function sendEmailMessage(ev) {
+ ev.preventDefault();
+ const msgEl = document.getElementById('mailMessage');
+ const nameEl = document.getElementById('senderName');
+ const emailEl = document.getElementById('senderEmail');
+ const statusEl = document.getElementById('mailStatus');
+ const btn = document.getElementById('sendMailBtn');
+
+ const message = msgEl.value.trim();
+ if (!message) {
+  statusEl.className = 'status-msg err';
+  statusEl.textContent = isEn() ? 'Please write a message first.' : 'اكتبي كلمتك أول عشان نقدر نرسلها 🤍';
+  return;
+ }
+
+ btn.disabled = true;
+ const prevText = btn.textContent;
+ btn.textContent = isEn() ? 'Sending…' : 'جارٍ الإرسال بلطف…';
+ statusEl.className = 'status-msg';
+ statusEl.style.display = 'none';
+
+ try {
+  if (!window.emailjs) throw new Error('EmailJS SDK not loaded');
+  const senderReply = emailEl.value.trim();
+  await emailjs.send(
+   EMAILJS_CONFIG.serviceId,
+   EMAILJS_CONFIG.templateId,
+   {
+    to_email: EMAILJS_CONFIG.recipientEmail,
+    from_name: nameEl.value.trim() || (isEn() ? "Ma'man friend" : 'صديقة مأمن'),
+    reply_to: senderReply || (isEn() ? 'Not provided' : 'لم يُدخل'),
+    message: message
+   }
+  );
+  statusEl.className = 'status-msg ok';
+  statusEl.textContent = isEn()
+   ? 'Your note reached ' + EMAILJS_CONFIG.recipientEmail + ' safely 🤍'
+   : 'وصلت كلمتك بكل محبة إلى ' + EMAILJS_CONFIG.recipientEmail + ' 🤍';
+  toast(isEn() ? 'Message sent' : 'وصلت رسالتك بسلام 🤍');
+  msgEl.value = '';
+  nameEl.value = '';
+  emailEl.value = '';
+ } catch (err) {
+  statusEl.className = 'status-msg err';
+  statusEl.textContent = isEn()
+   ? 'Could not send right now. Please check your network or template settings.'
+   : 'ما قدرنا نرسلها هالمرة، تأكدي من الشبكة أو إعدادات القالب وجرّبي مرة ثانية.';
+  toast(isEn() ? 'Could not send message' : 'تعذر إرسال الرسالة الحين');
+ } finally {
+  btn.disabled = false;
+  btn.textContent = prevText;
+ }
+}
+
+const $=id=>document.getElementById(id);
+const STORAGE={
+ entries:'mamanEntries',moods:'mamanMoods',kit:'mamanKit',
+ letters:'mamanLetters',reflections:'mamanReflections',
+ theme:'mamanTheme',language:'mamanLanguage'
+};
+let lang=localStorage.getItem(STORAGE.language)||'ar';
+let currentPage='home',currentTrack=null,timerInt=null,breathInt=null,toastInt=null;
+let conversation=[],lastTopic='';
+const isEn=()=>lang==='en';
+
+function getLocalTodayDate(){
+ const now=new Date();
+ const y=now.getFullYear();
+ const m=String(now.getMonth()+1).padStart(2,'0');
+ const d=String(now.getDate()).padStart(2,'0');
+ return `${y}-${m}-${d}`;
+}
+
+const dict={
+ en:{
+ tagline:"A gentle space to return to yourself… slowly.",enter:"Enter your space ←",skip:"Skip introduction",brandSub:"A space that feels like calm",
+ yourSpace:"YOUR SPACE",home:"Home",companion:"Ma'man Companion",mailPage:"Write to Ma'man",exercises:"Exercise Studio",sounds:"Sound Studio",quran:"Peace through Quran",journal:"My private space",journey:"My journey",kit:"My difficult-moment kit",letters:"Letters to the future",ritual:"My quiet ritual",reflections:"Reflection prompts",learnAndSupport:"LEARNING & SUPPORT",therapy:"About therapy",support:"Human support",settings:"Settings & privacy",sideNote:"You don't have to be okay all the time. Being here is enough.",
+ quietSpace:"A quiet space for you",welcome:"Welcome to Ma'man",asYouAre:"Your place… just as you are",
+ heroTitle:'Take a breath.<br><span>You do not have to carry everything right now.</span>',
+ heroText:"Sometimes we don't need an immediate solution. We need a space to slow down, understand what we feel, and offer ourselves a little kindness.",
+ talkCompanion:"Talk with your companion ♡",startExercise:"Try a gentle exercise",quoteHome:"You are not required to bloom in every season. Even the earth needs time to rest.",reminder:"A reminder from Ma'man",chooseNeed:"CHOOSE WHAT YOU NEED",whereStart:"Where shall we begin?",noRightWay:"There is no single right way.",
+ needTalk:"I need to talk",needTalkText:"A space to put your feelings into words without judgment or hurry.",needCalm:"I need to calm down",needCalmText:"Gentle exercises to help you reconnect with the present.",needSound:"I need a calming sound",needSoundText:"Natural sounds for moments of rest and focus.",needQuran:"I am seeking peace",needQuranText:"A space to listen to and reflect on the Quran.",needWrite:"I want to write",needWriteText:"Put your thoughts down without needing perfect words.",needKit:"I need something supportive",needKitText:"Collect small things that may help during difficult moments.",
+ companionTitle:"Take your time… let's gently sort through what's inside.",companionIntro:"You don't need perfect words. Start anywhere. This is a digital reflection and support tool, not a human or therapist.",companionStatus:"A space to write and reflect · Take your time",firstGreeting:"Welcome. Take your time. You have nothing to prove here. 🌿\n\nWhat's weighing on your heart today? You can begin with one word, or simply say: I don't know.",chatPlaceholder:"Write what you're feeling…",send:"Send",starterIdeas:"A few ways to begin",finishSentence:"Choose a sentence and complete it in your own way.",chatDisclaimer:"You can stop at any time. Avoid sharing identifying or sensitive information you do not need to share.",humanSupport:"I need help from a person",clearChat:"Start a new conversation",
+ mailCardTitle:"A note from you to Ma'man's heart 🤍",mailCardDesc:"If you'd like to share a word, note, or something on your mind with our inbox, write comfortably with no formality.",mailNameLabel:"Your name or nickname (optional)",mailNamePlaceholder:"e.g., A friend of Ma'man",mailEmailLabel:"Your email if you'd like a reply (optional)",mailMsgLabel:"Message",mailMsgPlaceholder:"Take your time… write what's on your mind here",mailSendBtn:"Send your note 🤍",mailSign:"With love and calm · Ibtisam",
+ exerciseTitle:"Small steps… a little more room to breathe.",exerciseIntro:"Simple practices inspired by approaches used in mental health. Choose what suits you and stop if it feels uncomfortable.",exerciseNotice:"These exercises are for self-support and are not individual treatment or a substitute for professional assessment.",backExercises:"← Back to exercises",
+ soundsTitle:"Let the background become a little quieter.",soundsIntro:"Choose a natural sound that may help you relax or focus. The effect of sounds differs from person to person.",soundNotice:"Audio requires an internet connection. Nothing plays automatically. Use a safe volume.",quranTitle:"A moment to listen and reflect.",quranIntro:"A space to listen to Quran recitation. Choose a surah and reciter from the available options.",quranNotice:"Out of respect for recitation, no music or sound effects play alongside it. Listening is not presented as a specific medical treatment.",chooseSurah:"Choose a surah",surah:"Surah",reciter:"Reciter",playRecitation:"Play recitation ۞",quranLibrary:"MP3Quran library",choose:"Choose",surahDhuha:"Reflect on hope and gentleness.",surahSharh:"Reflect on ease and patience.",surahRahman:"Reflect on mercy and blessings.",
+ journalTitle:"Write without having to explain yourself.",journalIntro:"This space is yours. Your thoughts do not need to be polished.",journalQuestion:"What's on your mind right now?",journalPlaceholder:"Today I feel…",saveMoment:"Save this moment",clearText:"Clear text",pastWords:"YOUR PREVIOUS WORDS",returnSpace:"A space to return to",export:"Export my writing",localPrivacy:"Entries are stored locally in this browser. Local storage is not encrypted and may be accessible to others using this device.",
+ journeyTitle:"Notice your steps, however quiet they may be.",journeyIntro:"The goal isn't to have only good days. It's to notice your needs with kindness, without scores or pressure.",howFeel:"How are you feeling now?",chooseClosest:"Choose what feels closest, or skip. There is no right answer.",yourNotes:"YOUR NOTES",journeyStops:"Moments along your journey",moodSummary:"Your mood summary",journeyQuote:"Progress is not a straight line. Returning to an earlier point does not erase what you've learned.",
+ kitTitle:"Prepare a hand to hold when you need it.",kitIntro:"Collect small things that may support you when a day feels heavy. This kit is personal and saved on your device.",kindMessage:"A message I need to hear",kitMessagePlaceholder:"I deserve kindness, even on difficult days…",myExercise:"An exercise I return to",mySound:"A sound that comforts me",trustedPerson:"Someone I trust",trustedPersonDesc:"Save a name or contact detail for someone you may reach out to. Avoid storing information you do not want on this device.",kitContactPlaceholder:"Name or contact way",save:"Save",kitSaved:"What you've prepared",openMyExercise:"Open my exercise",playMySound:"Play my sound",kitSafety:"This kit is a support tool, not an emergency plan. If you are in immediate danger, contact emergency services or someone you trust.",
+ lettersTitle:"Leave a note for your future self.",lettersIntro:"Write yourself a letter and choose a date to open it. It will appear here when you return after that date.",letterLabel:"What would you like to tell your future self?",letterPlaceholder:"I hope you remember…",openOn:"Open on",saveLetter:"Save letter",yourLetters:"Your letters",letterReminder:"The reminder appears when you open the app after the selected date. The app does not send notifications outside the browser.",
+ ritualTitle:"A small space to return to whenever you wish.",ritualIntro:"This is not a daily challenge or an obligation. Choose a small moment that suits your day.",morningPause:"A morning pause",morningText:"Notice how your day begins. Ask yourself: what do I need today?",middayPause:"A pause in the middle",middayText:"Set things down for a minute, relax your shoulders, and breathe naturally.",eveningPause:"Closing the day",eveningText:"Notice one thing you experienced today, without judging yourself.",begin:"Begin",
+ reflectionTitle:"One question can open a window.",reflectionIntro:"You don't have to answer everything. Choose one question or let it pass.",yourQuestion:"A question for this moment",anotherQuestion:"Another question ↻",writeAnswer:"Write my answer",saveQuestionJournal:"Save question to my space",yourAnswer:"Your answer",reflectionPlaceholder:"I'm thinking about…",saveReflection:"Save reflection",saveAnswerJournal:"Move answer to my space",
+ therapyTitle:"Therapy is not a sign of weakness.",therapyIntro:"Seeking mental health support is one way to care for yourself. You don't have to reach a breaking point to deserve support.",whatTherapy:"What is psychotherapy?",whatTherapyText:"A professional process that helps people understand feelings, thoughts, and behaviors while working with a qualified practitioner toward suitable goals.",whenTherapy:"When might it help?",whenTherapyText:"It may help with persistent anxiety or sadness, relationship difficulties, life stress, or changes in sleep and concentration.",startTherapy:"How do I begin?",startTherapyText:"You can book an appointment with a licensed professional, share what you feel comfortable sharing, and discuss suitable goals.",faqTitle:"Common questions",faq1q:"Do I need to be in crisis to see a professional?",faq1a:"No. You can seek support to understand yourself, manage life's pressures, or prevent difficulties from worsening.",faq2q:"What happens in the first session?",faq2a:"The professional usually asks what brought you in, discusses your needs and expectations, and explains confidentiality and possible next steps.",faq3q:"What is the difference between a psychologist and a psychiatrist?",faq3a:"A psychologist provides assessment and therapy within their qualifications. A psychiatrist is a medical doctor who can assess medical conditions and prescribe medication when appropriate.",faq4q:"How do I choose a professional?",faq4a:"Check their license, qualifications, and experience. Ask about their approach, fees, and confidentiality. Your comfort matters.",therapyNotice:"This information is general education, not a diagnosis or personal treatment recommendation. Contact a qualified healthcare professional for severe or persistent symptoms.",supportOptions:"Explore support options in Saudi Arabia",
+ supportTitle:"There are people and services that can help.",supportIntro:"If what you're going through feels bigger than you can manage alone, reaching out is an important step.",ncmh:"National Center for Mental Health Promotion",ncmhText:"Telephone psychological consultations. Confirm operating hours and service details directly with the provider.",call:"Call",officialSite:"Official website",qareboon:"Qareboon app",qareboonText:"An awareness and psychological consultation platform. Check service details and availability through the national portal.",serviceInfo:"Service information",moh:"Ministry of Health – 937",mohText:"24-hour telephone health consultations and services. This is not exclusively a mental health line.",urgentTitle:"If you are in immediate danger or thinking about harming yourself:",urgentText:"Please do not stay alone. Contact someone you trust now, move away from anything you could use to hurt yourself, and go to the nearest emergency department or call emergency services. In Saudi Arabia: ambulance 997 and unified emergency 911 where available.",ambulance:"Ambulance 997",emergency:"Emergency 911",supportDisclaimer:"Service numbers and coverage may change. If you cannot reach a number, go to the nearest emergency department or use official channels.",
+ settingsTitle:"Your space, your choice.",settingsIntro:"Control the appearance, language, and data saved on your device.",appearance:"Appearance",appearanceText:"Choose the mode that feels comfortable.",changeTheme:"Toggle light / dark mode",language:"Language",languageText:"Switch between Arabic and English throughout the app.",yourData:"Your data",yourDataText:"Your data is stored locally in this browser. You can export a copy.",exportAll:"Export all my data",deleteTitle:"Delete local data",deleteText:"This deletes your writing, mood history, letters, and kit from this browser. This cannot be undone.",deleteData:"Delete my local data",privacyNotice:"Your private notes stay on your device unless you choose to send a message by email. Local storage is not encrypted and may be visible to anyone using this device.",footer:"Ma'man © A space for self-care · A digital companion, not a replacement for people or professionals.",soundLibrary:"Sounds",noAudioPlaying:"No sound playing",chooseFromStudio:"Choose a sound from the studio"
+ }
+};
+
+const keyArabic={
+ tagline:"مساحة آمنة ترجعين فيها لنفسك… على مهل.",enter:"ادخل مساحتك ←",skip:"تجاوز المقدمة",brandSub:"مساحة تشبه الطمأنينة",
+ yourSpace:"مساحتك",home:"الرئيسية",companion:"رفيق مأمن",mailPage:"رسالة لمَأْمَن",exercises:"استوديو التمارين",sounds:"استوديو الأصوات",quran:"سكينة بالقرآن",journal:"مساحتي الخاصة",journey:"رحلتي",kit:"حقيبة اللحظات الصعبة",letters:"رسائل المستقبل",ritual:"طقسي الهادئ",reflections:"أسئلة للتأمل",learnAndSupport:"المعرفة والمساندة",therapy:"عن العلاج النفسي",support:"مساندة حقيقية",settings:"الإعدادات والخصوصية",sideNote:"مو لازم تكونين بخير طول الوقت، يكفي إنك هنا على راحتك.",
+ quietSpace:"خذ وقتك، لا شيء مستعجل",welcome:"أهلًا بك في مَأْمَن",asYouAre:"مكانك… مثل ما أنتِ",
+ heroTitle:'خذي نفس.<br><span>مو لازم تشيلين كل شيء الحين.</span>',
+ heroText:"أحيانًا ما نحتاج حلّ سريع، نحتاج بس مكان نهدأ فيه، نفهم وش نحس فيه، ونعطي أنفسنا شوية لطف.",
+ talkCompanion:"فضفضي مع رفيق مأمن ♡",startExercise:"ابدئي بتمرين هادئ",quoteHome:"«مو مطلوب منك تزهرين في كل الفصول، حتى الأرض تحتاج وقتها عشان ترتاح.»",reminder:"همسة من مَأْمَن",chooseNeed:"اختاري اللي تحتاجينه الحين",whereStart:"من وين نبدأ؟",noRightWay:"ما فيه خطوة صح وخطوة غلط، ابدئي باللي يريحك.",
+ needTalk:"أحتاج أتكلم",needTalkText:"مساحة ترتبين فيها اللي بقلبك بدون أحكام ولا استعجال.",needCalm:"أحتاج أهدأ",needCalmText:"خطوات لطيفة ترجعك للحظة الحالية بهدوء.",needSound:"أحتاج صوت يهدّي",needSoundText:"أصوات طبيعية ترافق لحظات الراحة والتركيز.",needQuran:"أبحث عن السكينة",needQuranText:"مساحة إنصات وتدبّر للقرآن الكريم على مهل.",needWrite:"ودي أكتب",needWriteText:"اكتبي اللي بخاطرك بدون ما تجملين الكلام أو ترتبينه.",needKit:"أحتاج شيء يساندني",needKitText:"جهّزي أشياء صغيرة ترجعين لها وقت ما يثقل اليوم.",
+ companionTitle:"خذي راحتك… لنرتب اللي بداخلك بهدوء.",companionIntro:"مو لازم يكون كلامك مرتب، ابدئي من أي نقطة تريحك. هذه مساحة تأمل ومساندة رقمية وليست بديلًا عن إنسان أو مختص نفسي.",companionStatus:"مساحة كتابة وتأمل · خذي وقتك",firstGreeting:"أهلًا بك… خذي وقتك، ما فيه أي شيء لازم تثبتينه هنا. 🌿<br><br>وش اللي شاغل بالك اليوم؟ تقدرين تبدئين بكلمة واحدة، أو حتى تقولين: ما أدري.",chatPlaceholder:"اكتبي اللي تحسين فيه…",send:"إرسال",starterIdeas:"بدايات ممكن تساعدك",finishSentence:"اختاري جملة وكمليها على راحتك.",chatDisclaimer:"تقدرين توقفين بأي وقت، ولا تشاركين معلومات خاصة أو حساسة ما تحتاجين تشاركينها.",humanSupport:"أحتاج مساعدة من إنسان",clearChat:"بدء محادثة جديدة",
+ mailCardTitle:"رسالة منك إلى قلب مَأْمَن 🤍",mailCardDesc:"إذا حابة تشاركين كلمة، ملاحظة، أو حتى شيء بخاطرك يوصلك بريدنا، اكتبيه على راحتك وبدون أي تكلّف.",mailNameLabel:"اسمك أو أي لقب تحبينه (اختياري)",mailNamePlaceholder:"مثال: عابر / صديقة مأمن",mailEmailLabel:"بريدك إذا حابة نرد عليك (اختياري)",mailMsgLabel:"الرسالة",mailMsgPlaceholder:"خذي راحتك… اكتبي اللي بخاطرك هنا",mailSendBtn:"أرسل كلمتك 🤍",mailSign:"بمحبة وهدوء · ابتسام",
+ exerciseTitle:"خطوات صغيرة… ومساحة أوسع للتنفس.",exerciseIntro:"ممارسات بسيطة مستوحاة من أساليب الصحة النفسية. اختاري اللي يناسبك ووقفي إذا حسيتِ بأي انزعاج.",exerciseNotice:"هذه التمارين للمساندة الذاتية وليست علاجًا فرديًا أو بديلًا عن التقييم المتخصص، ومو لازم تكملين أي تمرين ما يناسبك.",backExercises:"← العودة للتمارين",
+ soundsTitle:"خلّ الخلفية تهدأ شوي.",soundsIntro:"اختاري صوت طبيعي يساعدك تسترخين أو تركزين، وأثر الصوت يختلف من شخص للثاني.",soundNotice:"المقاطع تحتاج اتصال بالإنترنت وما تشتغل تلقائيًا، وخليك على مستوى صوت مريح وآمن لأذنك.",quranTitle:"لحظة إنصات وتدبّر.",quranIntro:"مساحة للاستماع لتلاوة القرآن الكريم بهدوء، اختاري السورة والقارئ اللي ترتاحين لصوته.",quranNotice:"احترامًا للتلاوة ما نشغّل معها أي موسيقى أو مؤثرات، والاستماع هنا للسكينة والتدبّر وليس كبديل طبي.",chooseSurah:"اختاري سورة للاستماع",surah:"السورة",reciter:"القارئ",playRecitation:"استمعي للتلاوة ۞",quranLibrary:"مكتبة MP3Quran",choose:"اختيار",surahDhuha:"للتلاوة والتأمل في معاني الرجاء واللطف.",surahSharh:"للتأمل في معاني اليسر والصبر.",surahRahman:"للتلاوة والتدبر في آيات الرحمة والنعم.",
+ journalTitle:"اكتبي بدون ما تشرحين نفسك لأحد.",journalIntro:"هذه المساحة لك، مو لازم ترتبين أفكارك أو تجملينها.",journalQuestion:"وش اللي يدور بداخلك الحين؟",journalPlaceholder:"اليوم أحس…",saveMoment:"احفظي هاللحظة",clearText:"مسح النص",pastWords:"كلماتك السابقة",returnSpace:"مساحة ترجعين لها",export:"تصدير كتاباتي",localPrivacy:"الكتابات تنحفظ محليًا على متصفح هذا الجهاز فقط، والتخزين المحلي غير مشفّر فقد يطلع عليه من يستخدم الجهاز نفسه.",
+ journeyTitle:"لاحظي خطواتك، ولو كانت هادئة.",journeyIntro:"مو الهدف تكون أيامك كلها ممتازة، الهدف تلاحظين احتياجاتك بلطف وبدون أي ضغط.",howFeel:"وش تحسين فيه الحين؟",chooseClosest:"اختاري الأقرب لشعورك، أو تخطيه على راحتك.",yourNotes:"ملاحظاتك",journeyStops:"محطات رحلتك",moodSummary:"ملخص مشاعرك المسجلة",journeyQuote:"«التقدم مو خط مستقيم، والرجعة خطوة لورا ما تلغي اللي تعلمتيه.»",
+ kitTitle:"جهّزي لنفسك يد تمتد وقت الحاجة.",kitIntro:"اجمعي هنا أشياء صغيرة تساندك لما يصير اليوم ثقيل، وهذي الحقيبة خاصة ومحفوظة على جهازك.",kindMessage:"رسالة أحتاج أسمعها",kitMessagePlaceholder:"أنا أستحق اللطف حتى في الأيام الصعبة…",myExercise:"تمرين أرجع له",mySound:"صوت يريحني",trustedPerson:"شخص أثق فيه",trustedPersonDesc:"تقدرين تحفظين اسم أو وسيلة تواصل لشخص ترتاحين ترجعين له، ولا تحفظين معلومات ما ودك تبقى على الجهاز.",kitContactPlaceholder:"الاسم أو وسيلة التواصل",save:"حفظ",kitSaved:"اللي جهّزتيه لنفسك",openMyExercise:"افتحي تمريني",playMySound:"شغّلي صوتي",kitSafety:"هذي الحقيبة للمساندة وليست خطة طوارئ؛ إذا كنتِ في خطر فوري تواصلي مع الطوارئ أو شخص قريب تثقين فيه.",
+ lettersTitle:"اتركي كلمة لنسختك الجاية.",lettersIntro:"اكتبي رسالة لنفسك وحددي تاريخ لفتحها، وبتظهر لك هنا لما ترجعين بعد هالتاريخ.",letterLabel:"وش ودك تقولين لنفسك في المستقبل؟",letterPlaceholder:"أتمنى تتذكرين…",openOn:"تاريخ فتح الرسالة",saveLetter:"احفظي الرسالة",yourLetters:"رسائلك",letterReminder:"التذكير يطلع لما تفتحين التطبيق بعد التاريخ المحدد، وما فيه إشعارات خارج المتصفح.",
+ ritualTitle:"مساحة صغيرة ترجعين لها متى ما حبيتِ.",ritualIntro:"مو تحدي يومي ولا التزام، اختاري لحظة بسيطة تناسب يومك.",morningPause:"وقفة بداية اليوم",morningText:"لاحظي كيف يبدأ يومك، واسألي نفسك: وش الشيء اللي أحتاجه اليوم؟",middayPause:"استراحة في النص",middayText:"اتركي اللي بيدك لدقيقة، أرخي كتفيك، وشفِ حولك ولاحظي إنك تقدرين تاخذين استراحة قصيرة.",eveningPause:"ختام اليوم",eveningText:"لاحظي شيء واحد مرّ عليك اليوم بدون ما تحكمين على نفسك.",begin:"ابدئي",
+ reflectionTitle:"سؤال واحد ممكن يفتح نافذة.",reflectionIntro:"مو لازم تجاوبين عن كل شيء، اختاري سؤال واحد أو خليه يمر.",yourQuestion:"سؤالك لهاللحظة",anotherQuestion:"سؤال ثاني ↻",writeAnswer:"أكتب إجابتي",saveQuestionJournal:"احفظي السؤال في مساحتي",yourAnswer:"مساحة إجابتك",reflectionPlaceholder:"أفكر في…",saveReflection:"احفظي تأملي",saveAnswerJournal:"انقلي الإجابة لمساحتي الخاصة",
+ therapyTitle:"العلاج النفسي مو علامة ضعف.",therapyIntro:"طلب المساعدة النفسية خطوة من خطوات العناية بالنفس، ومو لازم توصلين لمرحلة الانهيار عشان تستحقين الدعم.",whatTherapy:"وش هو العلاج النفسي؟",whatTherapyText:"مساحة مهنية تساعدك تفهمين مشاعرك وأفكارك وتصرفاتك وتشتغلين مع مختص مؤهل على أهداف تناسبك.",whenTherapy:"متى ممكن يفيد؟",whenTherapyText:"ممكن يفيد مع استمرار القلق أو الحزن، أو صعوبة العلاقات، أو ضغوط الحياة، أو تغيّر النوم والتركيز.",startTherapy:"كيف تبدأين؟",startTherapyText:"تقدرين تحجزين مع مختص مرخّص وتحكين بالقدر اللي يريحك وتناقشون الأهداف المناسبة لك.",faqTitle:"أسئلة شائعة",faq1q:"لازم أكون في أزمة عشان أراجع مختص؟",faq1a:"لا، تقدرين تطلبين المساعدة عشان تفهمين نفسك أو تتعاملين مع ضغوط الحياة أو تخففين الصعوبات من بدري.",faq2q:"وش يصير في الجلسة الأولى؟",faq2a:"غالبًا يتعرف المختص على اللي خلاك تطلبين المساعدة ويسألك عن احتياجاتك وتوقعاتك ويشرح السرية والخطوات الجاية.",faq3q:"وش الفرق بين الأخصائي النفسي والطبيب النفسي؟",faq3a:"الأخصائي النفسي يقدم التقييم والعلاج النفسي حسب مؤهله، والطبيب النفسي طبيب يقيّم الحالات الطبية وقد يصرف أدوية إذا لزم.",faq4q:"كيف أختار المختص المناسب؟",faq4a:"تأكدي من الترخيص والمؤهل والخبرة، واسألي عن أسلوب العلاج والرسوم والسرية، وراحتك مع المختص مهمة.",therapyNotice:"هالمعلومات تثقيفية عامة وليست تشخيصًا أو توصية علاجية شخصية، وإذا فيه أعراض شديدة أو مستمرة تواصلي مع مختص.",supportOptions:"تعرّفي على خيارات الدعم في السعودية",
+ supportTitle:"فيه ناس وخدمات تقدر تساعدك.",supportIntro:"إذا حسيتِ إن اللي تمرين فيه أكبر من طاقتك لحالك، فطلب المساعدة خطوة مهمة.",ncmh:"المركز الوطني لتعزيز الصحة النفسية",ncmhText:"للاستشارات الهاتفية النفسية، وتأكدي من أوقات العمل وآلية الخدمة من الجهة مباشرة.",call:"اتصال",officialSite:"الموقع الرسمي",qareboon:"تطبيق قريبون",qareboonText:"منصة توعوية واستشارات نفسية، راجعي تفاصيل الخدمة وتوفرها عبر البوابة الوطنية.",serviceInfo:"معلومات الخدمة",moh:"وزارة الصحة – 937",mohText:"للاستشارات والخدمات الصحية الهاتفية على مدار الساعة، وليست خطًا مخصصًا للصحة النفسية فقط.",urgentTitle:"إذا كنتِ في خطر فوري أو تفكرين في إيذاء نفسك:",urgentText:"لا تقعدين لحالك، تواصلي الحين مع شخص تثقين فيه، وابتعدي عن أي وسيلة ممكن تأذيك، وتوجهي لأقرب قسم طوارئ أو اتصلي بالطوارئ؛ في السعودية: الإسعاف 997، والرقم الموحد 911 حيثما كان متاحًا.",ambulance:"الإسعاف 997",emergency:"الطوارئ 911",supportDisclaimer:"قد تتغير أرقام الخدمات أو نطاق توفرها؛ عند تعذر الوصول استخدمي أقرب قسم طوارئ أو القنوات الرسمية.",
+ settingsTitle:"مساحتك، وقرارك.",settingsIntro:"تحكمي بالمظهر واللغة والبيانات المحفوظة على جهازك.",appearance:"المظهر",appearanceText:"اختاري الوضع اللي يريح عينك.",changeTheme:"تبديل الوضع الفاتح والداكن",language:"اللغة",languageText:"تقدرين تبدلين بين العربية والإنجليزية في كل أقسام التطبيق.",yourData:"بياناتك",yourDataText:"بياناتك محفوظة محليًا على هالمتصفح، وتقدرين تصدّرين نسخة منها.",exportAll:"تصدير كل بياناتي",deleteTitle:"حذف البيانات المحلية",deleteText:"راح ينحذف سجلك من كتابات ومزاج ورسائل وحقيبة من هذا المتصفح، ولا يمكن التراجع عنه.",deleteData:"حذف بياناتي المحلية",privacyNotice:"كلماتك الخاصة وكتاباتك تبقى محفوظة على جهازك وما نرسلها لخادم بدون اختيارك، أما الرسالة اللي تختارين إرسالها بالبريد فتوصل لبريدنا، والتخزين المحلي غير مشفّر فقد يراه من يستخدم الجهاز نفسه.",footer:"مَأْمَن © مساحة للعناية بالنفس · رفيق رقمي وليس بديلًا عن الإنسان أو المختص.",soundLibrary:"الأصوات",noAudioPlaying:"ما فيه صوت شغال",chooseFromStudio:"اختاري صوت من الاستوديو"
+};
+
+const companionChoiceItems=[
+ {ar:"ودي أتكلم وأحتاج أحد يسمعني.",en:"I want to talk and need someone to listen.",labelAr:"ودي أتكلم",labelEn:"I want to talk"},
+ {ar:"ساعديني أفهم وش أحس فيه.",en:"Help me understand what I'm feeling.",labelAr:"أفهم مشاعري",labelEn:"Understand feelings"},
+ {ar:"خلّنا نهدأ شوي.",en:"Let's calm down a little.",labelAr:"نهدأ معًا",labelEn:"Calm together"},
+ {ar:"ما أدري من وين أبدأ.",en:"I don't know where to start.",labelAr:"ما أدري من وين أبدأ",labelEn:"Where to start?"}
+];
+
+const companionPromptItems=[
+ {ar:"أكثر شيء ثقل عليّ اليوم هو…",en:"What weighed on me most today is…"},
+ {ar:"أتمنى لو أحد يفهم إن…",en:"I wish someone understood that…"},
+ {ar:"أحس إني أحتاج…",en:"I feel like I need…"},
+ {ar:"ما أعرف وش أحس فيه، بس…",en:"I don't know what I feel, but…"},
+ {ar:"أخاف أقول بصوت عالي إن…",en:"I'm afraid to say out loud that…"}
+];
+
+const moodOptions=[
+ {ar:"هادئ/ة",en:"Calm",icon:"🌿"},
+ {ar:"متعب/ة",en:"Tired",icon:"☁️"},
+ {ar:"قلق/ة",en:"Anxious",icon:"🌧️"},
+ {ar:"ممتن/ة",en:"Grateful",icon:"✨"},
+ {ar:"مشوش/ة",en:"Confused",icon:"🌫️"},
+ {ar:"ما أدري",en:"Not sure",icon:"🤍"}
+];
+
+const pageTitles={
+ home:["أهلًا بك في مَأْمَن","Welcome to Ma'man"],
+ companion:["رفيق مأمن","Ma'man Companion"],mail:["رسالة لمَأْمَن","Write to Ma'man"],
+ exercises:["استوديو التمارين","Exercise Studio"],sounds:["استوديو الأصوات","Sound Studio"],
+ quran:["سكينة بالقرآن","Peace through Quran"],journal:["مساحتي الخاصة","My private space"],
+ journey:["رحلتي","My journey"],kit:["حقيبة اللحظات الصعبة","My difficult-moment kit"],
+ letters:["رسائل المستقبل","Letters to the future"],ritual:["طقسي الهادئ","My quiet ritual"],
+ reflections:["أسئلة للتأمل","Reflection prompts"],therapy:["عن العلاج النفسي","About therapy"],
+ support:["مساندة حقيقية","Human support"],settings:["الإعدادات والخصوصية","Settings & privacy"],
+ "exercise-detail":["تمرينك الهادئ","Your gentle exercise"]
+};
+const placeholdersAr={
+ chatPlaceholder:"اكتبي اللي تحسين فيه…",journalPlaceholder:"اليوم أحس…",
+ kitMessagePlaceholder:"أنا أستحق اللطف حتى في الأيام الصعبة…",letterPlaceholder:"أتمنى تتذكرين…",
+ mailNamePlaceholder:"مثال: عابر / صديقة مأمن",mailMsgPlaceholder:"خذي راحتك… اكتبي اللي بخاطرك هنا",
+ kitContactPlaceholder:"الاسم أو وسيلة التواصل",reflectionPlaceholder:"أفكر في…"
+};
+
+function renderCompanionControls(){
+ const choicesEl=$("companionChoices");
+ const promptsEl=$("companionPrompts");
+ if(choicesEl){
+  choicesEl.innerHTML="";
+  companionChoiceItems.forEach(c=>{
+   const btn=document.createElement("button");
+   btn.type="button";
+   btn.textContent=isEn()?c.labelEn:c.labelAr;
+   btn.addEventListener("click",()=>quickChat(isEn()?c.en:c.ar));
+   choicesEl.appendChild(btn);
+  });
+ }
+ if(promptsEl){
+  promptsEl.innerHTML="";
+  companionPromptItems.forEach(p=>{
+   const btn=document.createElement("button");
+   btn.type="button";
+   btn.textContent=isEn()?p.en:p.ar;
+   btn.addEventListener("click",()=>quickChat(isEn()?p.en:p.ar));
+   promptsEl.appendChild(btn);
+  });
+ }
+}
+
+function renderMoodChoices(){
+ const moodEl=$("moodChoices");
+ if(!moodEl)return;
+ moodEl.innerHTML="";
+ moodOptions.forEach(m=>{
+  const btn=document.createElement("button");
+  btn.type="button";
+  btn.textContent=`${m.icon} ${isEn()?m.en:m.ar}`;
+  btn.addEventListener("click",()=>saveMood(m.ar,m.en));
+  moodEl.appendChild(btn);
+ });
+}
+
+function applyLanguage(){
+ document.documentElement.lang=lang;
+ document.documentElement.dir=isEn()?"ltr":"rtl";
+ document.querySelectorAll("[data-i18n]").forEach(el=>{
+  const key=el.getAttribute("data-i18n");
+  if(isEn()&&dict.en[key])el.innerHTML=dict.en[key];
+  else if(keyArabic[key])el.innerHTML=keyArabic[key];
+ });
+ const openingText=getActiveOpeningMessage();
+ if($("introOpeningText"))$("introOpeningText").textContent=openingText;
+ if($("homeOpeningText"))$("homeOpeningText").textContent=openingText;
+ document.querySelectorAll("[data-placeholder]").forEach(el=>{
+  const key=el.getAttribute("data-placeholder");
+  if(isEn()&&dict.en[key])el.placeholder=dict.en[key];
+  else if(placeholdersAr[key])el.placeholder=placeholdersAr[key];
+ });
+ document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===currentPage));
+ if($("topTitle"))$("topTitle").textContent=pageTitles[currentPage]?.[isEn()?1:0]||"مَأْمَن";
+ if($("topEyebrow"))$("topEyebrow").textContent=isEn()?"A quiet space for you":"خذ وقتك، لا شيء مستعجل";
+ renderCompanionControls();
+ renderMoodChoices();
+ renderExercises();renderSounds();renderSurahOptions();renderKit();renderLetters();renderReflections();
+ renderJournal();renderMoods();
+ if(currentTrack&&$("playerStatus")){
+  $("playerStatus").textContent=!$("audio").paused?currentTrack.kind:(isEn()?"Paused":"متوقف مؤقتًا");
+ }
+}
+function toggleLanguage(){lang=isEn()?"ar":"en";localStorage.setItem(STORAGE.language,lang);applyLanguage();toast(isEn()?"English enabled":"تم تفعيل العربية")}
+function enterApp(){if($("intro"))$("intro").classList.add("hide")}
+function toggleMenu(){if($("sidebar"))$("sidebar").classList.toggle("open")}
+function showPage(name){
+ currentPage=name;
+ if(name==="home")refreshOpeningMessage();
+ document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+name));
+ document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===name));
+ if($("topTitle"))$("topTitle").textContent=pageTitles[name]?.[isEn()?1:0]||"مَأْمَن";
+ if($("topEyebrow"))$("topEyebrow").textContent=isEn()?"Take your time. Nothing is urgent.":"خذ وقتك، لا شيء مستعجل";
+ if($("sidebar"))$("sidebar").classList.remove("open");
+ window.scrollTo({top:0,behavior:"smooth"});
+ if(name==="journal")renderJournal();
+ if(name==="journey")renderMoods();
+ if(name==="kit")renderKit();
+ if(name==="letters")renderLetters();
+ if(name==="reflections")renderReflections();
+}
+document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
+function toast(msg){if(!$("toast"))return;$("toast").textContent=msg;$("toast").classList.add("show");clearTimeout(toastInt);toastInt=setTimeout(()=>$("toast").classList.remove("show"),2600)}
+function toggleTheme(){document.body.classList.toggle("light");localStorage.setItem(STORAGE.theme,document.body.classList.contains("light")?"light":"dark")}
+if(localStorage.getItem(STORAGE.theme)==="light")document.body.classList.add("light");
+function openModal(title,html){if(!$("modal"))return;$("modalTitle").textContent=title;$("modalContent").innerHTML=html;$("modal").classList.add("show")}
+function closeModal(){clearInterval(timerInt);clearInterval(breathInt);timerInt=null;breathInt=null;if($("modal"))$("modal").classList.remove("show")}
+function readStore(key,fallback=[]){try{const x=JSON.parse(localStorage.getItem(key)||"null");return Array.isArray(fallback)?(Array.isArray(x)?x:fallback):(x&&typeof x==="object"?x:fallback)}catch(e){return fallback}}
+function writeStore(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true}catch(e){toast(isEn()?"Storage is full or unavailable.":"تعذر الحفظ، يمكن مساحة التخزين ممتلئة.");return false}}
+function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function dateText(){return new Date().toLocaleString(isEn()?"en-US":"ar-SA")}
+function downloadText(name,text){const blob=new Blob([text],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+
+const riskWords=["أبي أموت","ابغى اموت","أبغى أموت","انتحر","انهي حياتي","أقتل نفسي","اؤذي نفسي","أؤذي نفسي","إيذاء نفسي","ما أبي أعيش","ما ابغى اعيش","أتمنى أموت","ودي أموت","kill myself","suicide","end my life","hurt myself","want to die"];
+
+function generateLocalCompanionReply(v){
+ return isEn()
+  ? "I am here with you. Take your time sharing what is on your mind."
+  : "أنا معك، خذي راحتك وقولي لي وش اللي شاغل بالك الحين.";
+}
+
+function addBubble(text,type){
+ const box=$("chatMessages");if(!box)return;
+ const d=document.createElement("div");d.className="bubble "+type;d.textContent=text;
+ box.appendChild(d);box.scrollTop=box.scrollHeight;
+}
+function sendChat(){const input=$("chatInput");if(!input)return;const v=input.value.trim();if(!v)return;input.value="";quickChat(v)}
+
+async function askCompanion(userMessage) {
+ const low = String(userMessage || "").toLowerCase();
+ if (riskWords.some((w) => low.includes(w.toLowerCase()))) {
+  return isEn()
+   ? "Thank you for telling me. Your immediate safety matters most. If you are in immediate danger, please contact someone you trust now or call emergency services (997 / 911 in Saudi Arabia)."
+   : "شكرًا إنك شاركتني، وسلامتك الحين أهم شيء. إذا كنتِ في خطر فوري تواصلي الحين مع شخص تثقين فيه أو اتصلي بالإسعاف 997 أو الطوارئ 911.";
+ }
+
+ const endpoint = (GEMINI_COMPANION_CONFIG.endpoint || "/api/companion").trim();
+
+ try {
+  const res = await fetch(endpoint, {
+   method: "POST",
+   headers: { "Content-Type": "application/json" },
+   body: JSON.stringify({
+    message: userMessage,
+    prompt: userMessage,
+    model: GEMINI_COMPANION_CONFIG.model || "gemini-flash-latest",
+    history: conversation.slice(-12),
+    lang
+   })
+  });
+
+  const data = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+   const errMsg = data?.error || data?.message || `HTTP ${res.status}`;
+   return isEn()
+    ? `Companion error (${res.status}): ${errMsg}`
+    : `صار خطأ من السيرفر (${res.status}): ${errMsg}`;
+  }
+
+  const reply = String(data?.reply || data?.text || "").trim();
+  if (!reply) {
+   return isEn()
+    ? "No text reply received from server."
+    : "وصل رد فاضي من السيرفر بدون نص.";
+  }
+  return reply;
+ } catch (err) {
+  return isEn()
+   ? `Network/request error: ${err.message}`
+   : `تعذر الوصول لـ /api/companion: ${err.message}`;
+ }
+}
+
+async function quickChat(v){
+ addBubble(v,"user");
+ conversation.push({role:"user",text:v});
+ const response=await askCompanion(v);
+ conversation.push({role:"assistant",text:response});
+ setTimeout(()=>addBubble(response,"bot"),180);
+}
+
+function clearChat(){conversation=[];lastTopic="";if($("chatMessages"))$("chatMessages").innerHTML="";addBubble(isEn()?"Welcome back. We can start wherever you like.":"أهلًا بعودتك، نقدر نبدأ من أي مكان تحبينه.","bot")}
+
+const exercises=[
+{id:"breath",title:"تنفّس بإيقاع مريح",en:"Gentle breathing",tag:"تنظيم التوتر",tagEn:"Stress regulation",time:2,symbol:"◌",desc:"لاحظي النفس واجعلي الزفير أطول شوي من الشهيق إذا كان مريحًا لك.",descEn:"Notice your breath. If comfortable, let your exhale be slightly longer than your inhale.",why:"إبطاء التنفس بلطف قد يساعد بعض الأشخاص على تخفيف التوتر الجسدي؛ لا تحبسين النفس ولا تجبرينه.",whyEn:"Gentle, slower breathing may help some people reduce physical arousal linked to stress. Do not hold or force your breath.",steps:["اجلسي بوضع مريح وأرخي كتفيك.","خذي شهيق هادئ بدون تكلّف.","طلّعي الزفير ببطء وخليه أطول شوي إذا يريحك.","كرري كم مرة ثم ارجعي لتنفسك الطبيعي."],stepsEn:["Sit comfortably and relax your shoulders.","Take a gentle, unforced inhale.","Exhale slowly, slightly longer if comfortable.","Repeat a few times, then return to your natural breathing."],photo:"https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1100&q=80"},
+{id:"ground",title:"تمرين الحواس 5-4-3-2-1",en:"5-4-3-2-1 grounding",tag:"التأريض",tagEn:"Grounding",time:3,symbol:"✧",desc:"وجّهي انتباهك لتفاصيل المكان من حولك عبر حواسك.",descEn:"Use your senses to bring attention to details around you.",why:"تمارين التأريض تساعد بعض الأشخاص يرجعون انتباههم للحظة الحالية.",whyEn:"Grounding strategies may help redirect attention to the present moment.",steps:["لاحظي 5 أشياء تقدرين تشوفينها.","لاحظي 4 أشياء تقدرين تلمسينها.","لاحظي 3 أصوات تسمعينها.","لاحظي ريحتين تقدرين تميزينها.","لاحظي طعم أو إحساس في فمك، وتجاوزي أي خطوة ما تناسبك."],stepsEn:["Notice 5 things you can see.","Notice 4 things you can touch.","Notice 3 sounds you can hear.","Notice 2 smells, if available.","Notice 1 taste or sensation in your mouth. Skip any step that doesn't suit you."],photo:"https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1100&q=80"},
+{id:"relax",title:"إرخاء العضلات التدريجي",en:"Progressive muscle relaxation",tag:"استرخاء الجسد",tagEn:"Body relaxation",time:5,symbol:"☁",desc:"لاحظي التوتر في جسمك واسمحي للعضلات ترتخي شوي شوي.",descEn:"Notice tension in your body and allow your muscles to soften gradually.",why:"يساعد الاسترخاء العضلي على ملاحظة التوتر وتخفيفه، وتقدرين تكتفين بالملاحظة فقط.",whyEn:"Muscle relaxation techniques can help people notice and ease physical tension. You can simply observe without tensing.",steps:["اجلسي أو استلقي بوضع مريح.","ابدئي باليدين: شد خفيف جدًا لثواني ثم اتركي.","انتقلي للكتفين والوجه والساقين إذا يريحك.","لا تشدين أي منطقة فيها ألم أو إصابة.","تقدرين تتجاوزين الشد وتكتفين بتخيّل العضلات وهي ترتخي."],stepsEn:["Sit or lie in a comfortable position.","Start with your hands: gently tense for a few seconds, then release.","Move to shoulders, face, and legs if comfortable.","Do not tense painful or injured areas.","You can skip tensing and simply imagine your muscles softening."],photo:"https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1100&q=80"},
+{id:"expressive-writing",title:"تفريغ الأفكار بالكتابة",en:"Expressive writing",tag:"التعبير",tagEn:"Expression",time:5,symbol:"✎",desc:"اكتبي بحرية عن اللي شاغل بالك بدون مراجعة أو تنقيح.",descEn:"Write freely about what's on your mind, without editing.",why:"الكتابة تساعد بعض الأشخاص يرتبون أفكارهم ويعرفون مشاعرهم؛ وقفي إذا زاد انزعاجك.",whyEn:"Writing may help some people organize thoughts and recognize feelings. Stop if it increases distress.",steps:["اختاري موضوع شاغل بالك الحين.","اكتبي من 3 إلى 5 دقائق بدون ما تهتمين بالصياغة.","لاحظي شعورك بعد ما تخلصين.","اختمي بسؤال: وش الشيء الصغير اللي أحتاجه الحين؟"],stepsEn:["Choose something on your mind.","Write for 3–5 minutes without worrying about wording.","Notice how you feel afterward.","Finish by asking: what small thing do I need now?"],photo:"https://images.unsplash.com/photo-1517842645767-c639042777db?auto=format&fit=crop&w=1100&q=80"},
+{id:"mindful",title:"ملاحظة الأفكار بلطف",en:"Mindful noticing",tag:"يقظة ذهنية",tagEn:"Mindfulness",time:3,symbol:"☼",desc:"لاحظي الفكرة لما تجي، وسمّيها «فكرة» ثم ارجعي انتباهك للحاضر.",descEn:"Notice a thought when it appears, label it a thought, and gently return to the present.",why:"تدرب على ملاحظة الأفكار بدون حكم عليها، وقد لا تناسب الكل في كل وقت.",whyEn:"Mindfulness practices train non-judgmental awareness. They may not suit everyone at every moment.",steps:["اختاري نقطة تركيز مريحة: صوت أو إحساس رجليك.","لما تطلع فكرة لاحظيها بدون ما تحاربينها.","قولي لنفسك: هذي فكرة ومو بالضرورة حقيقة.","ارجعي انتباهك برفق لنقطة التركيز."],stepsEn:["Choose a comfortable focus: a sound or the feeling of your feet.","When a thought appears, notice it without pushing it away.","Tell yourself: this is a thought, not necessarily a fact.","Gently return your attention to your focus."],photo:"https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1100&q=80"},
+{id:"thought",title:"إعادة النظر في الفكرة",en:"Reframing a thought",tag:"مستوحى من CBT",tagEn:"CBT-inspired",time:5,symbol:"◇",desc:"افحصي فكرة مزعجة ودوري قراءة أعدل وألطف مع نفسك.",descEn:"Examine a difficult thought and look for a more balanced interpretation.",why:"نشاط تعليمي مستوحى من فحص الأفكار ومقارنتها بالوقائع وليس علاجًا فرديًا.",whyEn:"Some CBT approaches examine thoughts and compare them with evidence. This is an educational activity, not individual therapy.",steps:["اكتبي الفكرة اللي تزعجك مثل ما تجي في بالك.","وش الأدلة اللي تدعمها؟ ووش اللي ما يدعمها؟","فيه احتمالات أو تفسيرات ثانية ممكنة؟","اكتبي صياغة أعدل وألطف بدون تكلف إيجابية."],stepsEn:["Write the troubling thought as it appears.","What evidence supports it? What evidence does not?","Are there other possible explanations?","Write a more balanced version without forcing positivity."],photo:"https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=1100&q=80"}
+];
+function renderExercises(){
+ if(!$("exerciseCards"))return;
+ $("exerciseCards").innerHTML=exercises.map(e=>`<article class="card exercise-card"><div class="feature-photo" style="background-image:linear-gradient(0deg,#100b0e55,transparent),url('${e.photo}')"><span class="photo-tag">${e.time} ${isEn()?"min":"دقائق"}</span></div><div class="inside"><span class="pill">${isEn()?e.tagEn:e.tag}</span><h3>${e.symbol} ${isEn()?e.en:e.title}</h3><p>${isEn()?e.descEn:e.desc}</p><button class="btn small" onclick="openExercise('${e.id}')">${isEn()?"Explore exercise →":"ابدئي التمرين ←"}</button></div></article>`).join("");
+}
+function openExercise(id){
+ const e=exercises.find(x=>x.id===id);if(!e||!$("exerciseDetail"))return;
+ const steps=isEn()?e.stepsEn:e.steps;
+ $("exerciseDetail").innerHTML=`<div class="page-intro"><span class="pill">${isEn()?e.tagEn:e.tag} · ${e.time} ${isEn()?"min":"دقائق"}</span><h1>${isEn()?e.en:e.title}</h1><p>${isEn()?e.descEn:e.desc}</p></div><div class="exercise-layout"><div><div class="feature-photo" style="height:310px;background-image:url('${e.photo}')"></div><div class="card"><h3>${isEn()?"Why might it help?":"ليش ممكن يساعد؟"}</h3><p>${isEn()?e.whyEn:e.why}</p><button class="btn ghost small" onclick="toggleFavorite('${e.id}')">${isFavorite(e.id)?(isEn()?"★ Saved":"★ محفوظ"):(isEn()?"☆ Save exercise":"☆ أضيفي للمفضلة")}</button></div></div><div class="guide-panel"><h3>${isEn()?"Gentle steps":"خطواتك الهادئة"}</h3>${steps.map((s,i)=>`<div class="step"><strong style="color:var(--rose)">${i+1}.</strong> ${s}</div>`).join("")}<div class="btn-row"><button class="btn" onclick="startExerciseTimer('${e.id}')">${isEn()?"Start a timer":"ابدئي مؤقت هادئ"}</button><button class="btn secondary" onclick="showPage('journal')">${isEn()?"Write a reflection":"اكتبي انعكاسك"}</button></div><div class="progress"><span id="exerciseProgress"></span></div></div></div>`;
+ showPage("exercise-detail");
+}
+function isFavorite(id){return readStore("mamanFavorites",[]).includes(id)}
+function toggleFavorite(id){let a=readStore("mamanFavorites",[]);a=a.includes(id)?a.filter(x=>x!==id):[...a,id];writeStore("mamanFavorites",a);toast(isEn()?"Favorites updated":"تحدثت المفضلة");openExercise(id)}
+function startExerciseTimer(id){
+ const e=exercises.find(x=>x.id===id);if(!e)return;
+ let seconds=e.time*60;
+ const isBreath=id==="breath";
+ const breathHtml=isBreath
+  ?`<div class="breath-orb-wrap"><div class="breath-orb" id="breathOrb"></div><div class="breath-cue" id="breathCue">${isEn()?"Ready when you are":"جاهزين متى ما بديتِ"}</div></div>`
+  :"";
+ openModal(isEn()?e.en:e.title,`<p>${isEn()?"Take your time. You can stop whenever you wish.":"خذي وقتك، وتقدرين توقفين المؤقت بأي وقت."}</p>${breathHtml}<div class="timer" id="timerDisplay">${formatTime(seconds)}</div><div class="btn-row" style="justify-content:center"><button class="btn" id="timerStart">${isEn()?"Start":"ابدئي"}</button><button class="btn secondary" onclick="closeModal()">${isEn()?"Stop":"إيقاف"}</button></div>`);
+ if($("timerStart"))$("timerStart").onclick=()=>runTimer(seconds,isBreath);
+}
+function formatTime(s){return Math.floor(s/60).toString().padStart(2,"0")+":"+String(s%60).toString().padStart(2,"0")}
+function runTimer(seconds,isBreath){
+ clearInterval(timerInt);clearInterval(breathInt);
+ let left=seconds,total=seconds;
+ if($("timerStart"))$("timerStart").disabled=true;
+ if(isBreath){
+  let inhalePhase=true;
+  const stepBreath=()=>{
+   const orb=$("breathOrb"),cue=$("breathCue");
+   if(!orb||!cue)return;
+   if(inhalePhase){
+    orb.classList.remove("exhale");orb.classList.add("inhale");
+    cue.textContent=isEn()?"Breathe in gently…":"شهيق بهدوء…";
+   }else{
+    orb.classList.remove("inhale");orb.classList.add("exhale");
+    cue.textContent=isEn()?"Exhale slowly…":"زفير على مهل…";
+   }
+   inhalePhase=!inhalePhase;
+  };
+  stepBreath();
+  breathInt=setInterval(stepBreath,4000);
+ }
+ timerInt=setInterval(()=>{left--;const display=$("timerDisplay");if(!display){clearInterval(timerInt);clearInterval(breathInt);return}
+ display.textContent=formatTime(Math.max(0,left));
+ const p=$("exerciseProgress");if(p)p.style.width=((total-left)/total*100)+"%";
+ if(left<=0){clearInterval(timerInt);clearInterval(breathInt);timerInt=null;breathInt=null;const cue=$("breathCue");if(cue)cue.textContent=isEn()?"Gentle pause complete":"خلصت الوقفة بهدوء";display.textContent=isEn()?"You made space for yourself. 🤍":"أحسنتِ، عطيتِ نفسك لحظة 🤍";if($("timerStart"))$("timerStart").disabled=false}
+ },1000);
+}
+
+const audioTracks=[
+{id:"rain",title:"مطر هادئ",en:"Gentle rain",desc:"صوت المطر الطبيعي",descEn:"Natural rain",icon:"🌧️",url:"https://actions.google.com/sounds/v1/weather/rain_heavy_loud.ogg"},
+{id:"waves",title:"أمواج البحر",en:"Ocean waves",desc:"إيقاع الأمواج على الشاطئ",descEn:"Waves on the shore",icon:"🌊",url:"https://actions.google.com/sounds/v1/water/waves_crashing_on_rock_beach.ogg"},
+{id:"wind",title:"نسيم الرياح",en:"Soft wind",desc:"صوت الرياح في الطبيعة",descEn:"Wind in nature",icon:"🍃",url:"https://actions.google.com/sounds/v1/weather/wind_whistling.ogg"},
+{id:"birds",title:"أصوات الطيور",en:"Birdsong",desc:"أصوات طبيعية في الهواء الطلق",descEn:"Birds outdoors",icon:"🐦",url:"https://actions.google.com/sounds/v1/ambiences/birds_in_forest.ogg"}
+];
+function renderSounds(){
+ if(!$("soundList"))return;
+ $("soundList").innerHTML=audioTracks.map(x=>`<div class="track"><div class="track-icon">${x.icon}</div><div class="track-info"><strong>${isEn()?x.en:x.title}</strong><small>${isEn()?x.descEn:x.desc}</small></div><button onclick="playTrack('${x.id}')">${isEn()?"Listen ▶":"استمعي ▶"}</button></div>`).join("");
+}
+function toggleAudioPanel(){if($("audioPanel"))$("audioPanel").classList.toggle("open")}
+function playTrack(id){const x=audioTracks.find(t=>t.id===id);if(x)playUrl(x.url,isEn()?x.en:x.title,isEn()?"Nature sound":"صوت طبيعي")}
+function playUrl(url,title,kind){
+ const a=$("audio");if(!a)return;
+ a.pause();a.src=url;currentTrack={url,title,kind};
+ if($("playerTitle"))$("playerTitle").textContent=title;
+ if($("playerStatus"))$("playerStatus").textContent=isEn()?"Loading…":"جارٍ التحميل…";
+ a.load();
+ a.play().then(()=>setPlaying(true)).catch(()=>{
+  setPlaying(false);
+  if($("playerStatus"))$("playerStatus").textContent=isEn()?"Connection issue or unavailable":"تعذر التشغيل، شيكي على الشبكة";
+  if($("quranStatus")&&kind===(isEn()?"Quran recitation":"تلاوة قرآنية")){
+   $("quranStatus").textContent=isEn()?"Could not load recitation. Check your connection or try another reciter.":"تعذر تحميل التلاوة الآن، تأكدي من الشبكة أو جرّبي قارئ ثاني.";
+  }
+  toast(isEn()?"Could not play this audio. Try another.":"تعذر تشغيل المقطع، تأكدي من الاتصال أو جرّبي مقطع ثاني.");
+ });
+}
+function setPlaying(on){
+ if($("playerToggle"))$("playerToggle").textContent=on?(isEn()?"Ⅱ Pause":"Ⅱ إيقاف مؤقت"):(isEn()?"▶ Play":"▶ تشغيل");
+ if($("audioFab"))$("audioFab").classList.toggle("playing",on);
+ if(currentTrack&&$("playerStatus"))$("playerStatus").textContent=on?currentTrack.kind:(isEn()?"Paused":"متوقف مؤقتًا");
+}
+function toggleAudio(){
+ const a=$("audio");if(!a)return;
+ if(!a.src){showPage("sounds");toast(isEn()?"Choose a sound first":"اختاري صوت من القائمة أول");return}
+ if(a.paused)a.play().then(()=>setPlaying(true)).catch(()=>toast(isEn()?"Playback failed":"تعذر تشغيل الصوت، تأكدي من الاتصال"));
+ else{a.pause();setPlaying(false)}
+}
+function stopAudio(){const a=$("audio");if(!a)return;a.pause();a.currentTime=0;setPlaying(false);if($("playerStatus"))$("playerStatus").textContent=isEn()?"Stopped":"تم الإيقاف"}
+$("audio").addEventListener("ended",()=>{setPlaying(false);if($("playerStatus"))$("playerStatus").textContent=isEn()?"Finished":"خلص المقطع"});
+$("audio").addEventListener("error",()=>{if(!currentTrack)return;setPlaying(false);if($("playerStatus"))$("playerStatus").textContent=isEn()?"Audio unavailable":"تعذر تحميل الصوت الآن";if($("quranStatus")&&currentTrack.kind===((isEn()?"Quran recitation":"تلاوة قرآنية")))$("quranStatus").textContent=isEn()?"Could not load recitation. Check your connection or try another reciter.":"تعذر تحميل التلاوة الآن، تأكدي من الشبكة أو جرّبي قارئ ثاني."});
+
+const surahs=[
+["001","الفاتحة","Al-Fatiha"],["002","البقرة","Al-Baqarah"],["003","آل عمران","Aal-Imran"],["018","الكهف","Al-Kahf"],["036","يس","Ya-Sin"],["055","الرحمن","Ar-Rahman"],["056","الواقعة","Al-Waqiah"],["067","الملك","Al-Mulk"],["093","الضحى","Ad-Duha"],["094","الشرح","Ash-Sharh"],["112","الإخلاص","Al-Ikhlas"],["113","الفلق","Al-Falaq"],["114","الناس","An-Nas"]
+];
+const reciters={
+ afs:{name:"مشاري العفاسي",base:"https://server8.mp3quran.net/afs/"},
+ sds:{name:"عبدالرحمن السديس",base:"https://server11.mp3quran.net/sds/"},
+ maher:{name:"ماهر المعيقلي",base:"https://server12.mp3quran.net/maher/"},
+ husary:{name:"محمود خليل الحصري",base:"https://server13.mp3quran.net/husr/"}
+};
+function renderSurahOptions(){
+ const s=$("surahSelect");if(!s)return;const old=s.value||"001";
+ s.innerHTML=surahs.map(x=>`<option value="${x[0]}">${isEn()?x[2]:x[1]}</option>`).join("");s.value=old;
+}
+function selectSurah(id){if($("surahSelect"))$("surahSelect").value=id;showPage("quran")}
+function playSurah(){
+ if(!$("surahSelect")||!$("reciterSelect"))return;
+ const id=$("surahSelect").value,rec=reciters[$("reciterSelect").value]||reciters.afs;
+ const surah=surahs.find(x=>x[0]===id);if(!surah)return;
+ if($("quranStatus"))$("quranStatus").textContent=isEn()?"Connecting to recitation source…":"جارٍ الاتصال بمصدر التلاوة…";
+ playUrl(rec.base+id+".mp3",(isEn()?surah[2]:surah[1])+" · "+rec.name,isEn()?"Quran recitation":"تلاوة قرآنية");
+}
+
+function getEntries(){return readStore(STORAGE.entries,[])}
+function saveTextToJournal(text,successMsg){
+ const v=String(text||"").trim();if(!v){toast(isEn()?"Nothing to save yet":"ما فيه نص ينحفظ الحين");return false}
+ const a=getEntries();a.unshift({text:v,date:dateText()});
+ if(writeStore(STORAGE.entries,a)){renderJournal();toast(successMsg||(isEn()?"Moment saved":"حُفظت لحظتك 🤍"));return true}
+ return false;
+}
+function saveJournal(){
+ if(!$("journalText"))return;
+ if(saveTextToJournal($("journalText").value))$("journalText").value="";
+}
+function renderJournal(){
+ if(!$("journalEntries"))return;
+ const a=getEntries();$("journalEntries").innerHTML=a.length?a.map((e,i)=>`<div class="journal-entry"><small>${escapeHtml(e.date)}</small><p>${escapeHtml(e.text)}</p><button class="btn ghost small" onclick="deleteEntry(${i})">${isEn()?"Delete":"حذف"}</button></div>`).join(""):`<div class="empty">${isEn()?"No writing yet. Start whenever you feel ready.":"ما فيه كتابات بعد، ابدئي متى ما حبيتِ."}</div>`;
+}
+function deleteEntry(i){const a=getEntries();a.splice(i,1);writeStore(STORAGE.entries,a);renderJournal();toast(isEn()?"Entry deleted":"انحذفت الكتابة")}
+
+function getMoods(){return readStore(STORAGE.moods,[])}
+function saveMood(ar,en){
+ const a=getMoods();a.unshift({ar,en,date:dateText()});writeStore(STORAGE.moods,a);
+ if($("moodMessage"))$("moodMessage").textContent=isEn()?"Thank you for noticing how you feel. You don't have to change it right now.":"شكرًا إنك لاحظتِ شعورك، ومو لازم تغيرينه الحين.";
+ renderMoods();
+}
+function renderMoods(){
+ if(!$("moodHistory")||!$("moodSummaryBars"))return;
+ const a=getMoods();
+ $("moodHistory").innerHTML=a.length?a.slice(0,20).map(x=>`<div class="journal-entry"><small>${escapeHtml(x.date)}</small><p>${escapeHtml(isEn()?x.en:x.ar)}</p></div>`).join(""):`<div class="empty">${isEn()?"Your moments will appear here if you choose to record them.":"تظهر محطاتك هنا إذا حبيتِ تسجلين شعورك، والتسجيل اختياري."}</div>`;
+ const counts={};a.forEach(x=>{const key=isEn()?x.en:x.ar;counts[key]=(counts[key]||0)+1});
+ const max=Math.max(1,...Object.values(counts));
+ $("moodSummaryBars").innerHTML=Object.keys(counts).length?Object.entries(counts).map(([k,v])=>`<div class="mood-row"><span>${escapeHtml(k)}</span><div class="mood-track"><span style="width:${v/max*100}%"></span></div><span>${v}</span></div>`).join(""):`<p>${isEn()?"No mood entries yet.":"ما فيه تسجيلات بعد."}</p>`;
+}
+
+function renderKit(){
+ const ex=$("kitExercise"),snd=$("kitSound");if(!ex||!snd||!$("kitPreview"))return;
+ ex.innerHTML=exercises.map(e=>`<option value="${e.id}">${isEn()?e.en:e.title}</option>`).join("");
+ snd.innerHTML=audioTracks.map(s=>`<option value="${s.id}">${isEn()?s.en:s.title}</option>`).join("");
+ const k=readStore(STORAGE.kit,{});
+ if($("kitMessage"))$("kitMessage").value=k.message||"";
+ if($("kitContact"))$("kitContact").value=k.contact||"";
+ if(k.exercise)ex.value=k.exercise;if(k.sound)snd.value=k.sound;
+ $("kitPreview").innerHTML=`<p>${isEn()?"Your note:":"رسالتك:"} ${escapeHtml(k.message||"—")}</p><p>${isEn()?"Trusted person:":"شخص تثقين فيه:"} ${escapeHtml(k.contact||"—")}</p><p>${isEn()?"Exercise:":"التمرين:"} ${escapeHtml(exercises.find(x=>x.id===k.exercise)?.[isEn()?"en":"title"]||"—")}</p><p>${isEn()?"Sound:":"الصوت:"} ${escapeHtml(audioTracks.find(x=>x.id===k.sound)?.[isEn()?"en":"title"]||"—")}</p>`;
+}
+function saveKit(){
+ if(!$("kitMessage")||!$("kitExercise")||!$("kitSound")||!$("kitContact"))return;
+ const k={message:$("kitMessage").value.trim(),exercise:$("kitExercise").value,sound:$("kitSound").value,contact:$("kitContact").value.trim()};
+ if(writeStore(STORAGE.kit,k)){renderKit();toast(isEn()?"Your kit has been saved":"انحفظت حقيبتك 🤍")}
+}
+function useKitExercise(){const k=readStore(STORAGE.kit,{});if(!k.exercise){toast(isEn()?"Choose an exercise first":"اختاري تمرين أول");return}openExercise(k.exercise)}
+function useKitSound(){const k=readStore(STORAGE.kit,{});if(!k.sound){toast(isEn()?"Choose a sound first":"اختاري صوت أول");return}playTrack(k.sound)}
+
+function getLetters(){return readStore(STORAGE.letters,[])}
+function saveLetter(){
+ if(!$("letterText")||!$("letterDate"))return;
+ const text=$("letterText").value.trim(),date=$("letterDate").value;
+ const today=getLocalTodayDate();
+ if(!text||!date){toast(isEn()?"Write a letter and choose a date":"اكتبي الرسالة واختاري تاريخ");return}
+ if(date<today){toast(isEn()?"Choose today or a future date":"اختاري تاريخ اليوم أو تاريخ مستقبلي");return}
+ const a=getLetters();a.unshift({text,date,created:dateText(),opened:false});if(writeStore(STORAGE.letters,a)){$("letterText").value="";renderLetters();toast(isEn()?"Letter saved":"انحفظت رسالتك")}
+}
+function renderLetters(){
+ if(!$("lettersList"))return;
+ const a=getLetters(),today=getLocalTodayDate();
+ $("lettersList").innerHTML=a.length?a.map((x,i)=>{const ready=x.date<=today;return `<div class="journal-entry"><small>${escapeHtml(x.date)} · ${ready?(isEn()?"Ready to open":"حان وقت فتحها"):(isEn()?"Not yet":"ما جاء موعدها")}</small><p>${ready?escapeHtml(x.text):(isEn()?"A letter waiting for your future self.":"رسالة تنتظر نسختك الجاية.")}</p>${ready?`<button class="btn secondary small" onclick="openLetter(${i})">${isEn()?"Read letter":"اقرئي الرسالة"}</button>`:""}</div>`}).join(""):`<div class="empty">${isEn()?"No letters yet.":"ما فيه رسائل بعد."}</div>`;
+ const pending=a.filter(x=>x.date<=today&&!x.opened);
+ if(pending.length&&!sessionStorage.getItem("mamanLetterNotice")){sessionStorage.setItem("mamanLetterNotice","1");toast(isEn()?"A future letter is ready for you":"فيه رسالة من نفسك تنتظرك 🤍")}
+}
+function openLetter(i){const a=getLetters(),x=a[i];if(!x)return;x.opened=true;writeStore(STORAGE.letters,a);renderLetters();openModal(isEn()?"A letter to you":"رسالة منك إليك",`<p style="white-space:pre-wrap;line-height:2">${escapeHtml(x.text)}</p><small>${escapeHtml(x.date)}</small>`)}
+
+const rituals={
+ morning:{ar:"خذي لحظة تلاحظين كيف تحسين قبل ما تبدأين يومك؛ وش الشيء الواحد اللي تحتاجينه اليوم؟",en:"Pause and notice how you feel before your day begins. What is one thing you need today?"},
+ midday:{ar:"اتركي اللي بيدك لدقيقة، أرخي كتفيك، وشفِ حولك ولاحظي إنك تقدرين تاخذين استراحة قصيرة.",en:"Set things down for a minute. Relax your shoulders, look around, and remember you can take a short break."},
+ evening:{ar:"عدّى هاليوم مثل ما عدّى؛ وش شيء واحد مرّ عليك وتبين تعترفين فيه لنفسك؟",en:"This day has passed as it has. What is one thing you experienced that you want to acknowledge?"}
+};
+function startRitual(kind){
+ const r=rituals[kind];if(!r||!$("ritualArea"))return;
+ $("ritualArea").innerHTML=`<div class="card"><div class="eyebrow">${isEn()?"A moment for you":"لحظة لك"}</div><h2>${isEn()?r.en:r.ar}</h2><textarea id="ritualNote" placeholder="${isEn()?"A thought to keep…":"كلمة تحبين تحتفظين فيها…"}"></textarea><div class="btn-row"><button class="btn" onclick="saveRitual()">${isEn()?"Save this moment":"احفظي هاللحظة"}</button></div></div>`;
+ $("ritualArea").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function saveRitual(){if(!$("ritualNote"))return;const v=$("ritualNote").value.trim();if(!v){toast(isEn()?"Write a thought first":"اكتبي شيء أول");return}const a=readStore("mamanRituals",[]);a.unshift({text:v,date:dateText()});writeStore("mamanRituals",a);$("ritualNote").value="";toast(isEn()?"Moment saved":"انحفظت اللحظة")}
+
+const promptsAr=["وش الشيء اللي تتمنين تعطينه لنفسك اليوم؟","وش اللي ثقل عليك أكثر مما توقعتِ؟","متى حسيتِ إنك على طبيعتك مؤخرًا؟","وش الحد اللي تحتاجين تحطينه عشان تحمين راحتك؟","وش الشيء الصغير اللي عطاك لحظة راحة؟","لو كلمتِ نفسك بلطف وش بتقولين؟","وش الشيء اللي تحاولين تتحكمين فيه وهو مو كامل بيدك؟","وش الاحتياج اللي ما عطيتِ نفسك فرصة تعترفين فيه؟","وش الشيء اللي تبين توقفين تلومين نفسك عليه؟","مين الشخص اللي تحسين معه بالأمان؟","وش اللي تحتاجين تطلبين فيه مساعدة؟","وش خطوة صغيرة تقدرين تسوينها بدون ما ترهقين نفسك؟"];
+const promptsEn=["What is one thing you wish to give yourself today?","What has weighed on you more than expected?","When did you feel most like yourself recently?","What boundary might protect your peace?","What small thing gave you a moment of relief?","If you spoke kindly to yourself, what would you say?","What are you trying to control that is not fully in your hands?","What need have you not allowed yourself to acknowledge?","What do you want to stop blaming yourself for?","Who helps you feel safe?","Where might you need to ask for support?","What small step can you take without exhausting yourself?"];
+function newReflection(){if(!$("reflectionQuestion"))return;const a=isEn()?promptsEn:promptsAr;const current=$("reflectionQuestion").textContent;let next;do{next=a[Math.floor(Math.random()*a.length)]}while(next===current&&a.length>1);$("reflectionQuestion").textContent=next}
+function useReflection(){if(!$("reflectionQuestion")||!$("reflectionAnswer"))return;$("reflectionAnswer").value=$("reflectionQuestion").textContent+"\n\n"+$("reflectionAnswer").value; $("reflectionAnswer").focus()}
+function saveQuestionToJournal(){if(!$("reflectionQuestion"))return;saveTextToJournal($("reflectionQuestion").textContent,isEn()?"Question saved to your space":"انحفظ السؤال في مساحتك الخاصة 🤍")}
+function saveAnswerToJournal(){
+ if(!$("reflectionQuestion")||!$("reflectionAnswer"))return;
+ const q=$("reflectionQuestion").textContent.trim();
+ const ans=$("reflectionAnswer").value.trim();
+ if(!ans){toast(isEn()?"Write an answer first":"اكتبي إجابتك أول");return}
+ if(saveTextToJournal(q+"\n\n"+ans,isEn()?"Saved to your space":"انحفظت إجابتك في مساحتك الخاصة 🤍")){
+  $("reflectionAnswer").value="";
+ }
+}
+function saveReflection(){if(!$("reflectionAnswer"))return;const v=$("reflectionAnswer").value.trim();if(!v){toast(isEn()?"Write your reflection first":"اكتبي تأملك أول");return}const a=readStore(STORAGE.reflections,[]);a.unshift({text:v,date:dateText()});if(writeStore(STORAGE.reflections,a)){$("reflectionAnswer").value="";renderReflections();toast(isEn()?"Reflection saved":"انحفظ تأملك")}}
+function renderReflections(){const el=$("reflectionHistory");if(!el)return;const a=readStore(STORAGE.reflections,[]);el.innerHTML=a.length?`<div class="section-head"><h2>${isEn()?"Previous reflections":"تأملات سابقة"}</h2></div>`+a.map(x=>`<div class="journal-entry"><small>${escapeHtml(x.date)}</small><p>${escapeHtml(x.text)}</p></div>`).join(""):""}
+
+function exportData(which){
+ const data={};
+ if(which==="journal"||which==="all")data.journal=getEntries();
+ if(which==="all"){data.moods=getMoods();data.kit=readStore(STORAGE.kit,{});data.letters=getLetters();data.reflections=readStore(STORAGE.reflections,[]);data.rituals=readStore("mamanRituals",[])}
+ if(which==="journal"){downloadText("maman-journal.txt",data.journal.map(x=>x.date+"\n"+x.text).join("\n\n---\n\n"));return}
+ downloadText("maman-my-data.json",JSON.stringify(data,null,2));
+}
+function deleteAllData(){
+ if(!confirm(isEn()?"Are you sure? This permanently deletes your local Ma'man data.":"متأكدة؟ راح ينحذف سجل مَأْمَن المحلي نهائيًا."))return;
+ [STORAGE.entries,STORAGE.moods,STORAGE.kit,STORAGE.letters,STORAGE.reflections,"mamanRituals","mamanFavorites"].forEach(k=>localStorage.removeItem(k));
+ if($("moodMessage"))$("moodMessage").textContent="";
+ if($("ritualArea"))$("ritualArea").innerHTML="";
+ if($("quranStatus"))$("quranStatus").textContent="";
+ renderJournal();renderMoods();renderKit();renderLetters();renderReflections();
+ toast(isEn()?"Local data deleted":"انحذفت البيانات المحلية");
+}
+
+applyLanguage();
+if($("letterDate"))$("letterDate").min=getLocalTodayDate();
+</script>
+</body>
+</html>
+mily:var(--font-serif);font-size:clamp(28px,4vw,40px);line-height:1.35}
+.page-intro p{margin:0;color:var(--muted);max-width:680px;line-height:1.9}
+
+.chat-box{
+ background:var(--surface);border:1px solid var(--border);border-radius:26px;
+ overflow:hidden;box-shadow:var(--shadow);
+}
+.chat-head{
+ padding:16px 22px;border-bottom:1px solid var(--border);
+ display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+ background:var(--surface2);
+}
+.status-dot{
+ width:9px;height:9px;border-radius:50%;background:var(--sage);
+ display:inline-block;margin-inline-end:6px;
+}
+.chat-messages{
+ padding:22px;min-height:290px;max-height:430px;overflow-y:auto;
+ display:flex;flex-direction:column;gap:14px;
+}
+.bubble{
+ max-width:min(82%,560px);padding:14px 18px;border-radius:20px;
+ font-size:14.5px;line-height:1.9;white-space:pre-line;
+}
+.bubble.bot{
+ background:var(--surface2);border:1px solid var(--border);
+ align-self:flex-start;border-start-start-radius:6px;
+}
+.bubble.user{
+ background:linear-gradient(135deg,var(--rose),var(--rose-deep));color:#fff;
+ align-self:flex-end;border-start-end-radius:6px;
+}
+.choice-grid{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.choice-grid button{
+ border:1px solid var(--border);background:var(--surface);border-radius:999px;
+ padding:8px 15px;font-size:13px;color:var(--text);transition:all .2s ease;
+}
+.choice-grid button:hover{border-color:var(--rose);background:rgba(158,59,92,.18)}
+.chat-input{
+ display:flex;gap:10px;padding:14px 18px;border-top:1px solid var(--border);
+ background:var(--surface2);
+}
+.chat-input input{
+ flex:1;border:1px solid var(--border);background:var(--surface);
+ border-radius:999px;padding:12px 18px;font-size:14.5px;
+}
+
+.mail-card{
+ background:var(--surface);border:1px solid var(--border);
+ border-radius:26px;padding:28px;box-shadow:var(--shadow);
+}
+.mail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:16px}
+.status-msg{margin-top:14px;font-size:13.5px;font-weight:700;display:none;line-height:1.8}
+.status-msg.ok{display:block;color:var(--sage)}
+.status-msg.err{display:block;color:var(--rose)}
+.mail-sign{
+ margin-top:20px;padding-top:14px;border-top:1px solid var(--border);
+ color:var(--muted);font-family:var(--font-serif);font-size:16px;text-align:end;
+}
+
+.exercise-card{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.feature-photo{
+ height:175px;border-radius:18px;background-size:cover;background-position:center;
+ position:relative;overflow:hidden;border:1px solid var(--border);
+}
+.exercise-card .feature-photo{border-radius:0;border:0;border-bottom:1px solid var(--border)}
+.photo-tag{
+ position:absolute;bottom:12px;inset-inline-start:12px;background:rgba(18,10,14,.78);
+ color:#fff;padding:4px 11px;border-radius:999px;font-size:12px;backdrop-filter:blur(6px);
+}
+.exercise-card .inside{padding:20px;display:flex;flex-direction:column;gap:10px;flex:1}
+.pill{
+ align-self:flex-start;font-size:12px;padding:4px 11px;border-radius:999px;
+ background:rgba(158,59,92,.22);color:var(--rose);font-weight:700;
+}
+.exercise-layout{display:grid;grid-template-columns:1.1fr .9fr;gap:22px;align-items:start}
+.guide-panel{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:24px}
+.step{
+ padding:14px 16px;border-radius:16px;background:var(--surface2);
+ border:1px solid var(--border);margin-bottom:11px;line-height:1.85;
+}
+.progress{height:7px;border-radius:999px;background:var(--surface2);overflow:hidden;margin:16px 0}
+.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--rose),var(--gold));transition:width .4s ease}
+
+.breath-orb-wrap{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ padding:18px 0 8px;gap:10px;
+}
+.breath-orb{
+ width:96px;height:96px;border-radius:50%;
+ background:radial-gradient(circle at 35% 35%,rgba(217,123,154,.55),rgba(158,59,92,.25));
+ border:1px solid rgba(217,123,154,.45);
+ box-shadow:0 0 32px rgba(158,59,92,.28);
+ transform:scale(0.88);
+ transition:transform 3.8s ease-in-out,background 3.8s ease-in-out;
+}
+.breath-orb.inhale{
+ transform:scale(1.22);
+ background:radial-gradient(circle at 35% 35%,rgba(229,195,150,.65),rgba(217,123,154,.32));
+}
+.breath-orb.exhale{
+ transform:scale(0.85);
+ background:radial-gradient(circle at 35% 35%,rgba(158,193,173,.55),rgba(158,59,92,.2));
+}
+.breath-cue{font-size:14px;font-weight:700;color:var(--gold);min-height:22px}
+
+.sound-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:15px}
+.track{
+ background:var(--surface);border:1px solid var(--border);border-radius:20px;
+ padding:18px;display:flex;align-items:center;gap:14px;
+}
+.track-icon{
+ width:48px;height:48px;border-radius:16px;display:grid;place-items:center;font-size:22px;
+ background:rgba(158,59,92,.2);flex-shrink:0;
+}
+.track-info{flex:1;min-width:0}
+.track-info strong{display:block;font-size:15.5px}
+.track-info small{display:block;color:var(--muted);font-size:12.5px}
+.track button{
+ border:0;border-radius:999px;padding:9px 15px;font-size:13px;font-weight:700;
+ background:var(--rose);color:#fff;flex-shrink:0;
+}
+
+.quran-box{
+ background:linear-gradient(145deg,rgba(229,195,150,.12),var(--surface) 45%,rgba(158,59,92,.14));
+ border:1px solid var(--border);border-radius:26px;padding:26px;box-shadow:var(--shadow);
+}
+.quran-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:18px 0}
+select.field,input.field{
+ width:100%;border:1px solid var(--border);background:var(--surface2);
+ border-radius:15px;padding:12px 15px;font-size:14.5px;
+}
+label{display:block;font-size:13.5px;font-weight:700;margin-bottom:8px;color:var(--muted)}
+textarea{
+ width:100%;min-height:145px;border:1px solid var(--border);background:var(--surface2);
+ border-radius:18px;padding:16px;font-size:15px;line-height:1.9;resize:vertical;
+}
+.journal-entry{
+ background:var(--surface);border:1px solid var(--border);border-radius:20px;
+ padding:18px 20px;margin-bottom:13px;
+}
+.journal-entry small{color:var(--muted);display:block;margin-bottom:6px}
+.journal-entry p{margin:0 0 12px;white-space:pre-wrap;line-height:1.9}
+.empty{
+ text-align:center;padding:34px 20px;border-radius:22px;
+ border:1px dashed var(--border);color:var(--muted);
+}
+
+.mood-bars{display:grid;gap:10px;margin-top:14px}
+.mood-row{display:grid;grid-template-columns:110px 1fr 36px;gap:12px;align-items:center;font-size:13.5px}
+.mood-track{height:10px;border-radius:999px;background:var(--surface2);overflow:hidden}
+.mood-track span{display:block;height:100%;background:linear-gradient(90deg,var(--rose),var(--gold));border-radius:999px}
+
+details.faq{
+ background:var(--surface);border:1px solid var(--border);border-radius:18px;
+ padding:16px 20px;margin-bottom:12px;
+}
+details.faq summary{font-weight:700;cursor:pointer;list-style:none}
+details.faq p{margin:12px 0 0;color:var(--muted);font-size:14.5px;line-height:1.9}
+
+.contact-card{
+ background:var(--surface);border:1px solid var(--border);border-radius:22px;
+ padding:22px;display:flex;flex-direction:column;gap:10px;
+}
+.contact-number{font-size:22px;font-weight:700;color:var(--gold);direction:ltr;text-align:start}
+.notice{
+ padding:16px 18px;border-radius:18px;background:rgba(229,195,150,.1);
+ border:1px solid rgba(229,195,150,.28);color:var(--muted);font-size:13.5px;line-height:1.85;
+}
+
+.audio-fab{
+ position:fixed;bottom:22px;inset-inline-start:22px;z-index:90;
+ width:54px;height:54px;border-radius:50%;border:0;
+ background:linear-gradient(135deg,var(--rose),var(--rose-deep));color:#fff;
+ font-size:21px;box-shadow:0 14px 30px rgba(0,0,0,.42);
+}
+.audio-fab.playing{animation:pulse 2.2s infinite}
+.audio-panel{
+ position:fixed;bottom:86px;inset-inline-start:22px;z-index:95;
+ width:min(340px,calc(100vw - 44px));background:var(--surface);
+ border:1px solid var(--border);border-radius:22px;padding:18px;
+ box-shadow:var(--shadow);display:none;
+}
+.audio-panel.open{display:block;animation:fadeUp .25s ease}
+.audio-panel-head{display:flex;justify-content:space-between;align-items:start;gap:10px}
+.audio-panel-head small{display:block;color:var(--muted)}
+.audio-panel-head button{border:0;background:transparent;font-size:18px;color:var(--muted)}
+.audio-panel-controls{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.audio-panel-controls button{
+ border:1px solid var(--border);background:var(--surface2);border-radius:999px;
+ padding:8px 14px;font-size:13px;
+}
+
+.toast{
+ position:fixed;bottom:24px;inset-inline-end:24px;z-index:300;
+ background:var(--text);color:var(--bg);padding:12px 20px;border-radius:999px;
+ font-size:13.5px;font-weight:700;opacity:0;transform:translateY(12px);
+ transition:all .25s ease;pointer-events:none;box-shadow:var(--shadow);
+}
+.toast.show{opacity:1;transform:translateY(0)}
+
+.modal{
+ position:fixed;inset:0;z-index:250;background:rgba(0,0,0,.72);
+ backdrop-filter:blur(6px);display:none;place-items:center;padding:20px;
+}
+.modal.show{display:grid}
+.modal-box{
+ width:min(520px,100%);background:var(--surface);border:1px solid var(--border);
+ border-radius:26px;padding:26px;box-shadow:var(--shadow);max-height:88vh;overflow-y:auto;
+}
+.modal-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.modal-top h2{margin:0;font-family:var(--font-serif);font-size:26px}
+.close{
+ width:36px;height:36px;border-radius:50%;border:1px solid var(--border);
+ background:var(--surface2);font-size:16px;
+}
+.timer{font-size:42px;font-weight:700;text-align:center;margin:18px 0;color:var(--gold);direction:ltr}
+
+.footer{
+ margin-top:46px;padding-top:20px;border-top:1px solid var(--border);
+ color:var(--muted);font-size:12.5px;text-align:center;
+}
+
+@media (max-width:920px){
+ .app{grid-template-columns:1fr}
+ .sidebar{
+  position:fixed;inset-block:0;inset-inline-start:0;width:275px;z-index:150;
+  transform:translateX(100%);transition:transform .3s ease;
+ }
+ html[dir="ltr"] .sidebar{transform:translateX(-100%)}
+ .sidebar.open{transform:translateX(0)}
+ .burger{display:grid;place-items:center}
+ .exercise-layout{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none !important;transition:none !important;scroll-behavior:auto !important}
+}
+</style>
+</head>
+<body>
+
+<div class="intro" id="intro">
+ <div class="intro-inner">
+  <div class="intro-mark">✿</div>
+  <h1>مَأْمَن</h1>
+  <p id="introOpeningText" data-i18n="tagline">مساحة آمنة ترجعين فيها لنفسك… على مهل.</p>
+  <div class="intro-actions">
+   <button class="enter-btn" onclick="enterApp()" data-i18n="enter">ادخل مساحتك ←</button>
+   <button class="skip-btn" onclick="enterApp()" data-i18n="skip">تجاوز المقدمة</button>
+  </div>
+ </div>
+</div>
+
+<div class="app">
+ <aside class="sidebar" id="sidebar">
+  <div class="brand">
+   <div class="brand-badge">✿</div>
+   <div>
+    <strong>مَأْمَن</strong>
+    <small data-i18n="brandSub">مساحة تشبه الطمأنينة</small>
+   </div>
+  </div>
+  <nav class="nav" id="nav">
+   <div class="nav-group-title" data-i18n="yourSpace">مساحتك</div>
+   <button data-page="home" class="active"><span class="ic">⌂</span><span data-i18n="home">الرئيسية</span></button>
+   <button data-page="companion"><span class="ic">♡</span><span data-i18n="companion">رفيق مأمن</span></button>
+   <button data-page="mail"><span class="ic">✉</span><span data-i18n="mailPage">رسالة لمَأْمَن</span></button>
+   <button data-page="exercises"><span class="ic">✧</span><span data-i18n="exercises">استوديو التمارين</span></button>
+   <button data-page="sounds"><span class="ic">♫</span><span data-i18n="sounds">استوديو الأصوات</span></button>
+   <button data-page="quran"><span class="ic">۞</span><span data-i18n="quran">سكينة بالقرآن</span></button>
+   <button data-page="journal"><span class="ic">✎</span><span data-i18n="journal">مساحتي الخاصة</span></button>
+   <button data-page="journey"><span class="ic">◌</span><span data-i18n="journey">رحلتي</span></button>
+   <button data-page="kit"><span class="ic">❖</span><span data-i18n="kit">حقيبة اللحظات الصعبة</span></button>
+   <button data-page="letters"><span class="ic">✉</span><span data-i18n="letters">رسائل المستقبل</span></button>
+   <button data-page="ritual"><span class="ic">☼</span><span data-i18n="ritual">طقسي الهادئ</span></button>
+   <button data-page="reflections"><span class="ic">?</span><span data-i18n="reflections">أسئلة للتأمل</span></button>
+   <div class="nav-group-title" data-i18n="learnAndSupport">المعرفة والمساندة</div>
+   <button data-page="therapy"><span class="ic">❀</span><span data-i18n="therapy">عن العلاج النفسي</span></button>
+   <button data-page="support"><span class="ic">☏</span><span data-i18n="support">مساندة حقيقية</span></button>
+   <button data-page="settings"><span class="ic">⚙</span><span data-i18n="settings">الإعدادات والخصوصية</span></button>
+  </nav>
+  <div class="side-note" data-i18n="sideNote">مو لازم تكونين بخير طول الوقت، يكفي إنك هنا على راحتك.</div>
+ </aside>
+
+ <main class="main">
+  <header class="topbar">
+   <div class="top-left">
+    <button class="burger" onclick="toggleMenu()" aria-label="القائمة">☰</button>
+    <div>
+     <div class="top-sub" id="topEyebrow" data-i18n="quietSpace">خذ وقتك، لا شيء مستعجل</div>
+     <h2 class="top-title" id="topTitle" data-i18n="welcome">أهلًا بك في مَأْمَن</h2>
+    </div>
+   </div>
+   <div class="top-actions">
+    <button class="chip-btn" onclick="toggleLanguage()" id="langBtn">English</button>
+    <button class="chip-btn" onclick="toggleTheme()" id="themeBtn" aria-label="تبديل المظهر">◐</button>
+   </div>
+  </header>
+
+  <section class="page active" id="page-home">
+   <div class="hero">
+    <div class="hero-content">
+     <span class="eyebrow">✿ <span data-i18n="asYouAre">مكانك… مثل ما أنتِ</span></span>
+     <h1 data-i18n="heroTitle">خذي نفس.<br><span>مو لازم تشيلين كل شيء الحين.</span></h1>
+     <p id="homeOpeningText" data-i18n="heroText">أحيانًا ما نحتاج حلّ سريع، نحتاج بس مكان نهدأ فيه، نفهم وش نحس فيه، ونعطي أنفسنا شوية لطف.</p>
+     <div class="btn-row">
+      <button class="btn" onclick="showPage('companion')" data-i18n="talkCompanion">فضفضي مع رفيق مأمن ♡</button>
+      <button class="btn secondary" onclick="showPage('exercises')" data-i18n="startExercise">ابدئي بتمرين هادئ</button>
+     </div>
+    </div>
+   </div>
+
+   <div class="quote">
+    <p data-i18n="quoteHome">«مو مطلوب منك تزهرين في كل الفصول، حتى الأرض تحتاج وقتها عشان ترتاح.»</p>
+   </div>
+
+   <div class="section-head">
+    <div>
+     <div class="eyebrow" data-i18n="chooseNeed">اختاري اللي تحتاجينه الحين</div>
+     <h2 data-i18n="whereStart">من وين نبدأ؟</h2>
+    </div>
+    <p data-i18n="noRightWay">ما فيه خطوة صح وخطوة غلط، ابدئي باللي يريحك.</p>
+   </div>
+
+   <div class="grid">
+    <article class="card" role="button" tabindex="0" onclick="showPage('companion')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPage('companion')}"><div class="symbol">♡</div><h3 data-i18n="needTalk">أحتاج أتكلم</h3><p data-i18n="needTalkText">مساحة ترتبين فيها اللي بقلبك بدون أحكام ولا استعجال.</p></article>
+    <article class="card" role="button" tabindex="0" onclick="showPage('exercises')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPage('exercises')}"><div class="symbol">✧</div><h3 data-i18n="needCalm">أحتاج أهدأ</h3><p data-i18n="needCalmText">خطوات لطيفة ترجعك للحظة الحالية بهدوء.</p></article>
+    <article class="card" role="button" tabindex="0" onclick="showPage('sounds')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPage('sounds')}"><div class="symbol">♫</div><h3 data-i18n="needSound">أحتاج صوت يهدّي</h3><p data-i18n="needSoundText">أصوات طبيعية ترافق لحظات الراحة والتركيز.</p></article>
+    <article class="card" role="button" tabindex="0" onclick="showPage('quran')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPage('quran')}"><div class="symbol">۞</div><h3 data-i18n="needQuran">أبحث عن السكينة</h3><p data-i18n="needQuranText">مساحة إنصات وتدبّر للقرآن الكريم على مهل.</p></article>
+    <article class="card" role="button" tabindex="0" onclick="showPage('journal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPage('journal')}"><div class="symbol">✎</div><h3 data-i18n="needWrite">ودي أكتب</h3><p data-i18n="needWriteText">اكتبي اللي بخاطرك بدون ما تجملين الكلام أو ترتبينه.</p></article>
+    <article class="card" role="button" tabindex="0" onclick="showPage('kit')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPage('kit')}"><div class="symbol">❖</div><h3 data-i18n="needKit">أحتاج شيء يساندني</h3><p data-i18n="needKitText">جهّزي أشياء صغيرة ترجعين لها وقت ما يثقل اليوم.</p></article>
+   </div>
+  </section>
+
+  <section class="page" id="page-companion">
+   <div class="page-intro">
+    <div class="eyebrow" data-i18n="companion">رفيق مأمن</div>
+    <h1 data-i18n="companionTitle">خذي راحتك… لنرتب اللي بداخلك بهدوء.</h1>
+    <p data-i18n="companionIntro">مو لازم يكون كلامك مرتب، ابدئي من أي نقطة تريحك. هذه مساحة تأمل ومساندة رقمية وليست بديلًا عن إنسان أو مختص نفسي.</p>
+   </div>
+   <div class="chat-box">
+    <div class="chat-head">
+     <div><span class="status-dot"></span><strong data-i18n="companion">رفيق مأمن</strong> <small style="color:var(--muted)" data-i18n="companionStatus">مساحة كتابة وتأمل · خذي وقتك</small></div>
+     <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn ghost small" onclick="showPage('support')" data-i18n="humanSupport">أحتاج مساعدة من إنسان</button>
+      <button class="btn secondary small" onclick="clearChat()" data-i18n="clearChat">بدء محادثة جديدة</button>
+     </div>
+    </div>
+    <div class="chat-messages" id="chatMessages">
+     <div class="bubble bot" data-i18n="firstGreeting">أهلًا بك… خذي وقتك، ما فيه أي شيء لازم تثبتينه هنا. 🌿<br><br>وش اللي شاغل بالك اليوم؟ تقدرين تبدئين بكلمة واحدة، أو حتى تقولين: ما أدري.</div>
+    </div>
+    <div style="padding:0 22px 14px">
+     <small style="color:var(--muted)" data-i18n="starterIdeas">بدايات ممكن تساعدك</small>
+     <div class="choice-grid" id="companionChoices"></div>
+     <small style="color:var(--muted);display:block;margin-top:12px" data-i18n="finishSentence">اختاري جملة وكمليها على راحتك.</small>
+     <div class="choice-grid" id="companionPrompts"></div>
+    </div>
+    <div class="chat-input">
+     <input id="chatInput" data-placeholder="chatPlaceholder" placeholder="اكتبي اللي تحسين فيه…" onkeydown="if(event.key==='Enter')sendChat()">
+     <button class="btn" onclick="sendChat()" data-i18n="send">إرسال</button>
+    </div>
+   </div>
+   <p style="font-size:12px;margin-top:12px" data-i18n="chatDisclaimer">تقدرين توقفين بأي وقت، ولا تشاركين معلومات خاصة أو حساسة ما تحتاجين تشاركينها.</p>
+  </section>
+
+  <section class="page" id="page-mail">
+   <div class="page-intro">
+    <div class="eyebrow" data-i18n="mailPage">رسالة لمَأْمَن</div>
+    <h1 data-i18n="mailCardTitle">رسالة منك إلى قلب مَأْمَن 🤍</h1>
+    <p data-i18n="mailCardDesc">إذا حابة تشاركين كلمة، ملاحظة، أو حتى شيء بخاطرك يوصلك بريدنا، اكتبيه على راحتك وبدون أي تكلّف.</p>
+   </div>
+   <div class="mail-card">
+    <form onsubmit="sendEmailMessage(event)">
+     <div class="mail-grid">
+      <div>
+       <label for="senderName" data-i18n="mailNameLabel">اسمك أو أي لقب تحبينه (اختياري)</label>
+       <input class="field" id="senderName" data-placeholder="mailNamePlaceholder" placeholder="مثال: عابر / صديقة مأمن">
+      </div>
+      <div>
+       <label for="senderEmail" data-i18n="mailEmailLabel">بريدك إذا حابة نرد عليك (اختياري)</label>
+       <input type="email" class="field" id="senderEmail" placeholder="name@example.com">
+      </div>
+     </div>
+     <div style="margin-top:16px">
+      <label for="mailMessage" data-i18n="mailMsgLabel">الرسالة</label>
+      <textarea id="mailMessage" data-placeholder="mailMsgPlaceholder" placeholder="خذي راحتك… اكتبي اللي بخاطرك هنا" required></textarea>
+     </div>
+     <div class="btn-row">
+      <button class="btn" id="sendMailBtn" type="submit" data-i18n="mailSendBtn">أرسل كلمتك 🤍</button>
+     </div>
+     <div class="status-msg" id="mailStatus"></div>
+    </form>
+    <div class="mail-sign" data-i18n="mailSign">بمحبة وهدوء · ابتسام</div>
+   </div>
+  </section>
+
+  <section class="page" id="page-exercises">
+   <div class="page-intro">
+    <div class="eyebrow" data-i18n="exercises">استوديو التمارين</div>
+    <h1 data-i18n="exerciseTitle">خطوات صغيرة… ومساحة أوسع للتنفس.</h1>
+    <p data-i18n="exerciseIntro">ممارسات بسيطة مستوحاة من أساليب الصحة النفسية. اختاري اللي يناسبك ووقفي إذا حسيتِ بأي انزعاج.</p>
+   </div>
+   <div class="grid" id="exerciseCards"></div>
+   <p style="font-size:12px;margin-top:18px" data-i18n="exerciseNotice">هذه التمارين للمساندة الذاتية وليست علاجًا فرديًا أو بديلًا عن التقييم المتخصص، ومو لازم تكملين أي تمرين ما يناسبك.</p>
+  </section>
+
+  <section class="page" id="page-exercise-detail">
+   <button class="btn secondary small" onclick="showPage('exercises')" style="margin-bottom:18px" data-i18n="backExercises">← العودة للتمارين</button>
+   <div id="exerciseDetail"></div>
+  </section>
+
+  <section class="page" id="page-sounds">
+   <div class="page-intro">
+    <div class="eyebrow" data-i18n="sounds">استوديو الأصوات</div>
+    <h1 data-i18n="soundsTitle">خلّ الخلفية تهدأ شوي.</h1>
+    <p data-i18n="soundsIntro">اختاري صوت طبيعي يساعدك تسترخين أو تركزين، وأثر الصوت يختلف من شخص للثاني.</p>
+   </div>
+   <div class="sound-grid" id="soundList"></div>
+   <p style="font-size:12px;margin-top:18px" data-i18n="soundNotice">المقاطع تحتاج اتصال بالإنترنت وما تشتغل تلقائيًا، وخليك على مستوى صوت مريح وآمن لأذنك.</p>
+  </section>
+
+  <section class="page" id="page-quran">
+   <div class="page-intro">
+    <div class="eyebrow" data-i18n="quran">سكينة بالقرآن</div>
+    <h1 data-i18n="quranTitle">لحظة إنصات وتدبّر.</h1>
+    <p data-i18n="quranIntro">مساحة للاستماع لتلاوة القرآن الكريم بهدوء، اختاري السورة والقارئ اللي ترتاحين لصوته.</p>
+   </div>
+   <div class="quran-box">
+    <span class="eyebrow">۞ <span data-i18n="chooseSurah">اختاري سورة للاستماع</span></span>
+    <div class="quran-controls">
+     <div><label for="surahSelect" data-i18n="surah">السورة</label><select class="field" id="surahSelect"></select></div>
+     <div><label for="reciterSelect" data-i18n="reciter">القارئ</label><select class="field" id="reciterSelect">
+      <option value="afs">مشاري العفاسي</option>
+      <option value="sds">عبدالرحمن السديس</option>
+      <option value="maher">ماهر المعيقلي</option>
+      <option value="husary">محمود خليل الحصري</option>
+     </select></div>
+    </div>
+    <div class="btn-row">
+     <button class="btn" onclick="playSurah()" data-i18n="playRecitation">استمعي للتلاوة ۞</button>
+     <button class="btn secondary" onclick="stopAudio()">■ إيقاف</button>
+     <a class="btn ghost" href="https://mp3quran.net/" target="_blank" rel="noopener" data-i18n="quranLibrary">مكتبة MP3Quran</a>
+    </div>
+    <p id="quranStatus" style="margin-top:14px;font-size:13.5px;color:var(--gold)"></p>
+   </div>
+   <div class="grid" style="margin-top:20px">
+    <article class="card"><h3>سورة الضحى</h3><p data-i18n="surahDhuha">للتلاوة والتأمل في معاني الرجاء واللطف.</p><button class="btn secondary small" style="margin-top:12px" onclick="selectSurah('093')" data-i18n="choose">اختيار</button></article>
+    <article class="card"><h3>سورة الشرح</h3><p data-i18n="surahSharh">للتأمل في معاني اليسر والصبر.</p><button class="btn secondary small" style="margin-top:12px" onclick="selectSurah('094')" data-i18n="choose">اختيار</button></article>
+    <article class="card"><h3>سورة الرحمن</h3><p data-i18n="surahRahman">للتلاوة والتدبر في آيات الرحمة والنعم.</p><button class="btn secondary small" style="margin-top:12px" onclick="selectSurah('055')" data-i18n="choose">اختيار</button></article>
+   </div>
+   <p style="font-size:12px;margin-top:18px" data-i18n="quranNotice">احترامًا للتلاوة ما نشغّل معها أي موسيقى أو مؤثرات، والاستماع هنا للسكينة والتدبّر وليس كبديل طبي.</p>
+  </section>
+
+  <section class="page" id="page-journal">
+   <div class="page-intro"><div class="eyebrow" data-i18n="journal">مساحتي الخاصة</div><h1 data-i18n="journalTitle">اكتبي بدون ما تشرحين نفسك لأحد.</h1><p data-i18n="journalIntro">هذه المساحة لك، مو لازم ترتبين أفكارك أو تجملينها.</p></div>
+   <div class="card">
+    <label for="journalText" data-i18n="journalQuestion">وش اللي يدور بداخلك الحين؟</label>
+    <textarea id="journalText" data-placeholder="journalPlaceholder" placeholder="اليوم أحس…"></textarea>
+    <div class="btn-row"><button class="btn" onclick="saveJournal()" data-i18n="saveMoment">احفظي هاللحظة</button><button class="btn secondary" onclick="$('journalText').value=''" data-i18n="clearText">مسح النص</button></div>
+   </div>
+   <div class="section-head"><div><div class="eyebrow" data-i18n="pastWords">كلماتك السابقة</div><h2 data-i18n="returnSpace">مساحة ترجعين لها</h2></div><button class="btn ghost small" onclick="exportData('journal')" data-i18n="export">تصدير كتاباتي</button></div>
+   <div id="journalEntries"></div>
+   <p style="font-size:12px;margin-top:18px" data-i18n="localPrivacy">الكتابات تنحفظ محليًا على متصفح هذا الجهاز فقط، والتخزين المحلي غير مشفّر فقد يطلع عليه من يستخدم الجهاز نفسه.</p>
+  </section>
+
+  <section class="page" id="page-journey">
+   <div class="page-intro"><div class="eyebrow" data-i18n="journey">رحلتي</div><h1 data-i18n="journeyTitle">لاحظي خطواتك، ولو كانت هادئة.</h1><p data-i18n="journeyIntro">مو الهدف تكون أيامك كلها ممتازة، الهدف تلاحظين احتياجاتك بلطف وبدون أي ضغط.</p></div>
+   <div class="card">
+    <h3 data-i18n="howFeel">وش تحسين فيه الحين؟</h3><p data-i18n="chooseClosest">اختاري الأقرب لشعورك، أو تخطيه على راحتك.</p>
+    <div class="choice-grid" id="moodChoices" style="margin:15px 0"></div>
+    <div id="moodMessage" style="color:var(--rose)"></div>
+   </div>
+   <div class="section-head"><div><div class="eyebrow" data-i18n="yourNotes">ملاحظاتك</div><h2 data-i18n="journeyStops">محطات رحلتك</h2></div></div>
+   <div id="moodHistory"></div>
+   <div class="card" style="margin-top:18px"><h3 data-i18n="moodSummary">ملخص مشاعرك المسجلة</h3><div id="moodSummaryBars" class="mood-bars"></div></div>
+   <div class="quote"><p data-i18n="journeyQuote">«التقدم مو خط مستقيم، والرجعة خطوة لورا ما تلغي اللي تعلمتيه.»</p></div>
+  </section>
+
+  <section class="page" id="page-kit">
+   <div class="page-intro"><div class="eyebrow" data-i18n="kit">حقيبة اللحظات الصعبة</div><h1 data-i18n="kitTitle">جهّزي لنفسك يد تمتد وقت الحاجة.</h1><p data-i18n="kitIntro">اجمعي هنا أشياء صغيرة تساندك لما يصير اليوم ثقيل، وهذي الحقيبة خاصة ومحفوظة على جهازك.</p></div>
+   <div class="grid">
+    <article class="card"><div class="symbol">♡</div><h3 data-i18n="kindMessage">رسالة أحتاج أسمعها</h3><textarea id="kitMessage" data-placeholder="kitMessagePlaceholder" placeholder="أنا أستحق اللطف حتى في الأيام الصعبة…"></textarea><button class="btn small" style="margin-top:12px" onclick="saveKit()" data-i18n="save">حفظ</button></article>
+    <article class="card"><div class="symbol">✧</div><h3 data-i18n="myExercise">تمرين أرجع له</h3><select class="field" id="kitExercise"></select><button class="btn small" style="margin-top:12px" onclick="saveKit()" data-i18n="save">حفظ</button></article>
+    <article class="card"><div class="symbol">♫</div><h3 data-i18n="mySound">صوت يريحني</h3><select class="field" id="kitSound"></select><button class="btn small" style="margin-top:12px" onclick="saveKit()" data-i18n="save">حفظ</button></article>
+   </div>
+   <div class="card" style="margin-top:17px"><h3 data-i18n="trustedPerson">شخص أثق فيه</h3><p data-i18n="trustedPersonDesc">تقدرين تحفظين اسم أو وسيلة تواصل لشخص ترتاحين ترجعين له، ولا تحفظين معلومات ما ودك تبقى على الجهاز.</p><input class="field" id="kitContact" data-placeholder="kitContactPlaceholder" placeholder="الاسم أو وسيلة التواصل"><button class="btn small" style="margin-top:12px" onclick="saveKit()" data-i18n="save">حفظ</button></div>
+   <div class="card" style="margin-top:17px"><h3 data-i18n="kitSaved">اللي جهّزتيه لنفسك</h3><div id="kitPreview"></div><div class="btn-row"><button class="btn" onclick="useKitExercise()" data-i18n="openMyExercise">افتحي تمريني</button><button class="btn secondary" onclick="useKitSound()" data-i18n="playMySound">شغّلي صوتي</button></div></div>
+   <div class="notice" style="margin-top:16px" data-i18n="kitSafety">هذي الحقيبة للمساندة وليست خطة طوارئ؛ إذا كنتِ في خطر فوري تواصلي مع الطوارئ أو شخص قريب تثقين فيه.</div>
+  </section>
+
+  <section class="page" id="page-letters">
+   <div class="page-intro"><div class="eyebrow" data-i18n="letters">رسائل المستقبل</div><h1 data-i18n="lettersTitle">اتركي كلمة لنسختك الجاية.</h1><p data-i18n="lettersIntro">اكتبي رسالة لنفسك وحددي تاريخ لفتحها، وبتظهر لك هنا لما ترجعين بعد هالتاريخ.</p></div>
+   <div class="card">
+    <label for="letterText" data-i18n="letterLabel">وش ودك تقولين لنفسك في المستقبل؟</label>
+    <textarea id="letterText" data-placeholder="letterPlaceholder" placeholder="أتمنى تتذكرين…"></textarea>
+    <label for="letterDate" style="margin-top:12px" data-i18n="openOn">تاريخ فتح الرسالة</label>
+    <input type="date" class="field" id="letterDate">
+    <button class="btn" style="margin-top:14px" onclick="saveLetter()" data-i18n="saveLetter">احفظي الرسالة</button>
+   </div>
+   <div class="section-head"><h2 data-i18n="yourLetters">رسائلك</h2></div><div id="lettersList"></div>
+   <p style="font-size:12px" data-i18n="letterReminder">التذكير يطلع لما تفتحين التطبيق بعد التاريخ المحدد، وما فيه إشعارات خارج المتصفح.</p>
+  </section>
+
+  <section class="page" id="page-ritual">
+   <div class="page-intro"><div class="eyebrow" data-i18n="ritual">طقسي الهادئ</div><h1 data-i18n="ritualTitle">مساحة صغيرة ترجعين لها متى ما حبيتِ.</h1><p data-i18n="ritualIntro">مو تحدي يومي ولا التزام، اختاري لحظة بسيطة تناسب يومك.</p></div>
+   <div class="grid">
+    <article class="card"><div class="symbol">☼</div><h3 data-i18n="morningPause">وقفة بداية اليوم</h3><p data-i18n="morningText">لاحظي كيف يبدأ يومك، واسألي نفسك: وش الشيء اللي أحتاجه اليوم؟</p><button class="btn small" onclick="startRitual('morning')" data-i18n="begin">ابدئي</button></article>
+    <article class="card"><div class="symbol">☁</div><h3 data-i18n="middayPause">استراحة في النص</h3><p data-i18n="middayText">اتركي اللي بيدك لدقيقة، أرخي كتفيك، وشفِ حولك ولاحظي إنك تقدرين تاخذين استراحة قصيرة.</p><button class="btn small" onclick="startRitual('midday')" data-i18n="begin">ابدئي</button></article>
+    <article class="card"><div class="symbol">☾</div><h3 data-i18n="eveningPause">ختام اليوم</h3><p data-i18n="eveningText">لاحظي شيء واحد مرّ عليك اليوم بدون ما تحكمين على نفسك.</p><button class="btn small" onclick="startRitual('evening')" data-i18n="begin">ابدئي</button></article>
+   </div>
+   <div id="ritualArea" style="margin-top:18px"></div>
+  </section>
+
+  <section class="page" id="page-reflections">
+   <div class="page-intro"><div class="eyebrow" data-i18n="reflections">أسئلة للتأمل</div><h1 data-i18n="reflectionTitle">سؤال واحد ممكن يفتح نافذة.</h1><p data-i18n="reflectionIntro">مو لازم تجاوبين عن كل شيء، اختاري سؤال واحد أو خليه يمر.</p></div>
+   <div class="card">
+    <div class="eyebrow" data-i18n="yourQuestion">سؤالك لهاللحظة</div>
+    <h2 id="reflectionQuestion" style="line-height:1.8;margin-top:12px">وش الشيء اللي تتمنين تعطينه لنفسك اليوم؟</h2>
+    <div class="btn-row">
+     <button class="btn" onclick="newReflection()" data-i18n="anotherQuestion">سؤال ثاني ↻</button>
+     <button class="btn secondary" onclick="useReflection()" data-i18n="writeAnswer">أكتب إجابتي</button>
+     <button class="btn ghost" onclick="saveQuestionToJournal()" data-i18n="saveQuestionJournal">احفظي السؤال في مساحتي</button>
+    </div>
+   </div>
+   <div class="card" style="margin-top:17px">
+    <label for="reflectionAnswer" data-i18n="yourAnswer">مساحة إجابتك</label>
+    <textarea id="reflectionAnswer" data-placeholder="reflectionPlaceholder" placeholder="أفكر في…"></textarea>
+    <div class="btn-row">
+     <button class="btn small" onclick="saveReflection()" data-i18n="saveReflection">احفظي تأملي</button>
+     <button class="btn ghost small" onclick="saveAnswerToJournal()" data-i18n="saveAnswerJournal">انقلي الإجابة لمساحتي الخاصة</button>
+    </div>
+   </div>
+   <div id="reflectionHistory"></div>
+  </section>
+
+  <section class="page" id="page-therapy">
+   <div class="page-intro"><div class="eyebrow" data-i18n="therapy">معرفة بلا أحكام</div><h1 data-i18n="therapyTitle">العلاج النفسي مو علامة ضعف.</h1><p data-i18n="therapyIntro">طلب المساعدة النفسية خطوة من خطوات العناية بالنفس، ومو لازم توصلين لمرحلة الانهيار عشان تستحقين الدعم.</p></div>
+   <div class="grid">
+    <article class="card"><div class="symbol">♡</div><h3 data-i18n="whatTherapy">وش هو العلاج النفسي؟</h3><p data-i18n="whatTherapyText">مساحة مهنية تساعدك تفهمين مشاعرك وأفكارك وتصرفاتك وتشتغلين مع مختص مؤهل على أهداف تناسبك.</p></article>
+    <article class="card"><div class="symbol">✧</div><h3 data-i18n="whenTherapy">متى ممكن يفيد؟</h3><p data-i18n="whenTherapyText">ممكن يفيد مع استمرار القلق أو الحزن، أو صعوبة العلاقات، أو ضغوط الحياة، أو تغيّر النوم والتركيز.</p></article>
+    <article class="card"><div class="symbol">❀</div><h3 data-i18n="startTherapy">كيف تبدأين؟</h3><p data-i18n="startTherapyText">تقدرين تحجزين مع مختص مرخّص وتحكين بالقدر اللي يريحك وتناقشون الأهداف المناسبة لك.</p></article>
+   </div>
+   <div class="section-head"><h2 data-i18n="faqTitle">أسئلة شائعة</h2></div>
+   <details class="faq"><summary data-i18n="faq1q">لازم أكون في أزمة عشان أراجع مختص؟</summary><p data-i18n="faq1a">لا، تقدرين تطلبين المساعدة عشان تفهمين نفسك أو تتعاملين مع ضغوط الحياة أو تخففين الصعوبات من بدري.</p></details>
+   <details class="faq"><summary data-i18n="faq2q">وش يصير في الجلسة الأولى؟</summary><p data-i18n="faq2a">غالبًا يتعرف المختص على اللي خلاك تطلبين المساعدة ويسألك عن احتياجاتك وتوقعاتك ويشرح السرية والخطوات الجاية.</p></details>
+   <details class="faq"><summary data-i18n="faq3q">وش الفرق بين الأخصائي النفسي والطبيب النفسي؟</summary><p data-i18n="faq3a">الأخصائي النفسي يقدم التقييم والعلاج النفسي حسب مؤهله، والطبيب النفسي طبيب يقيّم الحالات الطبية وقد يصرف أدوية إذا لزم.</p></details>
+   <details class="faq"><summary data-i18n="faq4q">كيف أختار المختص المناسب؟</summary><p data-i18n="faq4a">تأكدي من الترخيص والمؤهل والخبرة، واسألي عن أسلوب العلاج والرسوم والسرية، وراحتك مع المختص مهمة.</p></details>
+   <div class="notice" style="margin-top:22px" data-i18n="therapyNotice">هالمعلومات تثقيفية عامة وليست تشخيصًا أو توصية علاجية شخصية، وإذا فيه أعراض شديدة أو مستمرة تواصلي مع مختص.</div>
+   <div class="btn-row"><button class="btn" onclick="showPage('support')" data-i18n="supportOptions">تعرّفي على خيارات الدعم في السعودية</button></div>
+  </section>
+
+  <section class="page" id="page-support">
+   <div class="page-intro"><div class="eyebrow" data-i18n="support">مو لازم تواجهين كل شيء لحالك</div><h1 data-i18n="supportTitle">فيه ناس وخدمات تقدر تساعدك.</h1><p data-i18n="supportIntro">إذا حسيتِ إن اللي تمرين فيه أكبر من طاقتك لحالك، فطلب المساعدة خطوة مهمة.</p></div>
+   <div class="grid">
+    <article class="contact-card"><div class="symbol">☏</div><h3 data-i18n="ncmh">المركز الوطني لتعزيز الصحة النفسية</h3><div class="contact-number">920033360</div><p data-i18n="ncmhText">للاستشارات الهاتفية النفسية، وتأكدي من أوقات العمل وآلية الخدمة من الجهة مباشرة.</p><a class="btn small" href="tel:920033360" data-i18n="call">اتصال</a> <a class="btn secondary small" href="https://ncmh.org.sa/" target="_blank" rel="noopener" data-i18n="officialSite">الموقع الرسمي</a></article>
+    <article class="contact-card"><div class="symbol">📱</div><h3 data-i18n="qareboon">تطبيق قريبون</h3><p data-i18n="qareboonText">منصة توعوية واستشارات نفسية، راجعي تفاصيل الخدمة وتوفرها عبر البوابة الوطنية.</p><a class="btn small" href="https://my.gov.sa/en/services/116567" target="_blank" rel="noopener" data-i18n="serviceInfo">معلومات الخدمة</a></article>
+    <article class="contact-card"><div class="symbol">✚</div><h3 data-i18n="moh">وزارة الصحة – 937</h3><div class="contact-number">937</div><p data-i18n="mohText">للاستشارات والخدمات الصحية الهاتفية على مدار الساعة، وليست خطًا مخصصًا للصحة النفسية فقط.</p><a class="btn small" href="tel:937" data-i18n="call">اتصال</a> <a class="btn secondary small" href="https://www.moh.gov.sa/937/pages/default.aspx" target="_blank" rel="noopener" data-i18n="officialSite">موقع الوزارة</a></article>
+   </div>
+   <div class="notice" style="margin-top:22px"><strong data-i18n="urgentTitle">إذا كنتِ في خطر فوري أو تفكرين في إيذاء نفسك:</strong><br><span data-i18n="urgentText">لا تقعدين لحالك، تواصلي الحين مع شخص تثقين فيه، وابتعدي عن أي وسيلة ممكن تأذيك، وتوجهي لأقرب قسم طوارئ أو اتصلي بالطوارئ؛ في السعودية: الإسعاف 997، والرقم الموحد 911 حيثما كان متاحًا.</span></div>
+   <div class="btn-row"><a class="btn" href="tel:997" data-i18n="ambulance">الإسعاف 997</a><a class="btn secondary" href="tel:911" data-i18n="emergency">الطوارئ 911</a></div>
+   <p style="font-size:12px;margin-top:17px" data-i18n="supportDisclaimer">قد تتغير أرقام الخدمات أو نطاق توفرها؛ عند تعذر الوصول استخدمي أقرب قسم طوارئ أو القنوات الرسمية.</p>
+  </section>
+
+  <section class="page" id="page-settings">
+   <div class="page-intro"><div class="eyebrow" data-i18n="settings">الإعدادات والخصوصية</div><h1 data-i18n="settingsTitle">مساحتك، وقرارك.</h1><p data-i18n="settingsIntro">تحكمي بالمظهر واللغة والبيانات المحفوظة على جهازك.</p></div>
+   <div class="grid">
+    <article class="card"><h3 data-i18n="appearance">المظهر</h3><p data-i18n="appearanceText">اختاري الوضع اللي يريح عينك.</p><button class="btn secondary" onclick="toggleTheme()" data-i18n="changeTheme">تبديل الوضع الفاتح والداكن</button></article>
+    <article class="card"><h3 data-i18n="language">اللغة</h3><p data-i18n="languageText">تقدرين تبدلين بين العربية والإنجليزية في كل أقسام التطبيق.</p><button class="btn secondary" onclick="toggleLanguage()">العربية / English</button></article>
+    <article class="card"><h3 data-i18n="yourData">بياناتك</h3><p data-i18n="yourDataText">بياناتك محفوظة محليًا على هالمتصفح، وتقدرين تصدّرين نسخة منها.</p><button class="btn secondary" onclick="exportData('all')" data-i18n="exportAll">تصدير كل بياناتي</button></article>
+   </div>
+   <div class="card" style="margin-top:17px"><h3 data-i18n="deleteTitle">حذف البيانات المحلية</h3><p data-i18n="deleteText">راح ينحذف سجلك من كتابات ومزاج ورسائل وحقيبة من هذا المتصفح، ولا يمكن التراجع عنه.</p><button class="btn" style="background:#7c263d" onclick="deleteAllData()" data-i18n="deleteData">حذف بياناتي المحلية</button></div>
+   <div class="notice" style="margin-top:17px" data-i18n="privacyNotice">كلماتك الخاصة وكتاباتك تبقى محفوظة على جهازك وما نرسلها لخادم بدون اختيارك، أما الرسالة اللي تختارين إرسالها بالبريد فتوصل لبريدنا، والتخزين المحلي غير مشفّر فقد يراه من يستخدم الجهاز نفسه.</div>
+  </section>
+
+  <footer class="footer" data-i18n="footer">مَأْمَن © مساحة للعناية بالنفس · رفيق رقمي وليس بديلًا عن الإنسان أو المختص.</footer>
+ </main>
+</div>
+
+<button class="audio-fab" id="audioFab" onclick="toggleAudioPanel()" aria-label="مشغل الصوت">♫</button>
+<div class="audio-panel" id="audioPanel">
+ <div class="audio-panel-head"><div><strong id="playerTitle" data-i18n="noAudioPlaying">ما فيه صوت شغال</strong><small id="playerStatus" data-i18n="chooseFromStudio">اختاري صوت من الاستوديو</small></div><button onclick="toggleAudioPanel()">×</button></div>
+ <div class="audio-panel-controls">
+  <button id="playerToggle" onclick="toggleAudio()">▶ تشغيل</button>
+  <button onclick="stopAudio()">■ إيقاف</button>
+  <button onclick="showPage('sounds');toggleAudioPanel()" data-i18n="soundLibrary">الأصوات</button>
+ </div>
+</div>
+
+<audio id="audio" preload="none"></audio>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()">
+ <div class="modal-box"><div class="modal-top"><h2 id="modalTitle">مَأْمَن</h2><button class="close" onclick="closeModal()">✕</button></div><div id="modalContent"></div></div>
+</div>
+
+<script>
+const EMAILJS_CONFIG = {
+ serviceId: 'service_hzt5wae',
+ templateId: 'template_0kuj8u5',
+ publicKey: 'Ztk6fn8rVYTxG0WQq',
+ recipientEmail: 'ebtsamsiko@gmail.com'
+};
+if (window.emailjs) {
+ emailjs.init({ publicKey: EMAILJS_CONFIG.publicKey });
+}
+
+const GEMINI_COMPANION_CONFIG = {
+ endpoint: '/api/companion',
+ apiKey: '',
  model: 'gemini-2.5-flash'
 };
 
